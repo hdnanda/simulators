@@ -2,13 +2,14 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { AppProvider } from "@/lib/context";
 import Navigation from "@/components/Navigation";
+import ConditionalNav from "@/components/ConditionalNav";
 
 export const metadata: Metadata = {
-  title: "घर वापसी — Waitlist Route Optimizer",
-  description: "Stuck on a train waitlist? We look beyond the direct queue to discover confirmed split-ticket quotas and alternate station connections.",
+  title: "Physics Practical Simulator — Class 12 Electricity Practicals",
+  description: "Interactive rehearsal simulator for CBSE / ISC Class 12 electricity practicals with realistic analog meters, meter bridge, and viva preparation.",
   openGraph: {
-    title: "घर वापसी — Waitlist Route Optimizer",
-    description: "Stuck on a train waitlist? We look beyond the direct queue to discover confirmed split-ticket quotas and alternate station connections.",
+    title: "Physics Practical Simulator — Class 12 Electricity Practicals",
+    description: "Interactive rehearsal simulator for CBSE / ISC Class 12 electricity practicals with realistic analog meters, meter bridge, and viva preparation.",
     type: "website",
   },
 };
@@ -79,7 +80,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <div className="pointer-events-none fixed -bottom-20 -left-16 h-80 w-80 rounded-full bg-[#818CF8]/5 blur-3xl" />
 
           {/* Responsive Header Navigation (TopNav on desktop, BottomNav on mobile) */}
-          <Navigation />
+          <ConditionalNav />
 
           {/* Main App Container */}
           <div className="relative z-10 flex-1 w-full pb-16 md:pb-8 flex flex-col">

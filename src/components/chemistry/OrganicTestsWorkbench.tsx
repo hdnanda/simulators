@@ -1,0 +1,482 @@
+"use client";
+
+import React, { useState, useMemo } from "react";
+import {
+  OrganicCompoundDefinition,
+  ORGANIC_UNKNOWN_POOL,
+  ORGANIC_REAGENTS,
+  OrganicReagentId,
+  calculateOrganicReaction,
+  OrganicReactionResult,
+} from "./chemistryData";
+import ChemicalTestTube from "./ChemicalTestTube";
+import ChemistryNotebookTable from "./ChemistryNotebookTable";
+import {
+  FlaskConical,
+  Flame,
+  Droplet,
+  RotateCcw,
+  Sparkles,
+  Eye,
+  Plus,
+  Trash2,
+} from "lucide-react";
+
+interface OrganicTubeState {
+  id: number;
+  label: string;
+  hasSample: boolean;
+  reagentId?: OrganicReagentId;
+  isHeatedInWaterBath: boolean;
+  reactionResult?: OrganicReactionResult;
+  litmusPaper?: {
+    type: "blue" | "red";
+    dipped: boolean;
+    resultColor: "blue" | "red";
+  };
+}
+
+interface OrganicTestsWorkbenchProps {
+  sessionSeed: number;
+  onResetSession: () => void;
+}
+
+export default function OrganicTestsWorkbench({
+  sessionSeed,
+  onResetSession,
+}: OrganicTestsWorkbenchProps) {
+  // Select unknown organic compound based on seed (hidden from student)
+  const unknownCompound: OrganicCompoundDefinition = useMemo(() => {
+    const idx = Math.abs(sessionSeed) % ORGANIC_UNKNOWN_POOL.length;
+    return ORGANIC_UNKNOWN_POOL[idx];
+  }, [sessionSeed]);
+
+  // Student test tubes: fresh tubes are spawned for each test
+  const [tubes, setTubes] = useState<OrganicTubeState[]>([
+    { id: 1, label: "Tube A", hasSample: false, isHeatedInWaterBath: false },
+    { id: 2, label: "Tube B", hasSample: false, isHeatedInWaterBath: false },
+    { id: 3, label: "Tube C", hasSample: false, isHeatedInWaterBath: false },
+  ]);
+  const [activeTubeId, setActiveTubeId] = useState<number>(1);
+  const [isWaterBathBoiling, setIsWaterBathBoiling] = useState<boolean>(true);
+
+  const activeTube = tubes.find((t) => t.id === activeTubeId) || tubes[0];
+
+  const updateActiveTube = (updater: (tube: OrganicTubeState) => OrganicTubeState) => {
+    setTubes((prev) =>
+      prev.map((t) => (t.id === activeTubeId ? updater(t) : t))
+    );
+  };
+
+  // Add fresh tube to rack
+  const handleAddNewTube = () => {
+    const nextId = tubes.length > 0 ? Math.max(...tubes.map((t) => t.id)) + 1 : 1;
+    const labelLetter = String.fromCharCode(64 + Math.min(nextId, 26));
+    const newTube: OrganicTubeState = {
+      id: nextId,
+      label: `Tube ${labelLetter}`,
+      hasSample: false,
+      isHeatedInWaterBath: false,
+    };
+    setTubes((prev) => [...prev, newTube]);
+    setActiveTubeId(nextId);
+  };
+
+  // Delete active tube
+  const handleDeleteActiveTube = () => {
+    if (tubes.length <= 1) {
+      // Just reset the single tube
+      updateActiveTube(() => ({
+        id: activeTubeId,
+        label: "Tube A",
+        hasSample: false,
+        isHeatedInWaterBath: false,
+      }));
+      return;
+    }
+    const remaining = tubes.filter((t) => t.id !== activeTubeId);
+    setTubes(remaining);
+    setActiveTubeId(remaining[0].id);
+  };
+
+  // Transfer portion of sample into active tube
+  const handleAddSample = () => {
+    updateActiveTube((tube) => {
+      const next = { ...tube, hasSample: true };
+      if (tube.reagentId) {
+        next.reactionResult = calculateOrganicReaction(
+          unknownCompound,
+          tube.reagentId,
+          tube.isHeatedInWaterBath
+        );
+      }
+      return next;
+    });
+  };
+
+  // Add reagent to active tube
+  const handleAddReagent = (reagentId: OrganicReagentId) => {
+    // Litmus paper test handling
+    if (reagentId === "litmus_blue" || reagentId === "litmus_red") {
+      const paperType = reagentId === "litmus_blue" ? "blue" : "red";
+      const reaction = activeTube.hasSample
+        ? calculateOrganicReaction(unknownCompound, reagentId, activeTube.isHeatedInWaterBath)
+        : {
+            liquidColor: "transparent",
+            liquidOpacity: 0.1,
+            litmusResult: "no_change" as const,
+            sensoryDescription: "Litmus strip dipped into empty tube. Add unknown sample first.",
+          };
+
+      const finalColor: "blue" | "red" =
+        reaction.litmusResult === "turned_red"
+          ? "red"
+          : reaction.litmusResult === "turned_blue"
+          ? "blue"
+          : paperType;
+
+      updateActiveTube((tube) => ({
+        ...tube,
+        reagentId,
+        reactionResult: reaction,
+        litmusPaper: {
+          type: paperType,
+          dipped: true,
+          resultColor: finalColor,
+        },
+      }));
+      return;
+    }
+
+    // Normal chemical reagent addition
+    updateActiveTube((tube) => {
+      const result = tube.hasSample
+        ? calculateOrganicReaction(unknownCompound, reagentId, tube.isHeatedInWaterBath)
+        : {
+            liquidColor: "rgba(255,255,255,0.1)",
+            liquidOpacity: 0.2,
+            sensoryDescription:
+              "Reagent added to empty tube. Pipette sample into tube to observe reaction.",
+          };
+
+      return {
+        ...tube,
+        reagentId,
+        reactionResult: result,
+        litmusPaper: undefined,
+      };
+    });
+  };
+
+  // Heat active tube in water bath
+  const handleToggleWaterBath = () => {
+    updateActiveTube((tube) => {
+      const nextHeated = !tube.isHeatedInWaterBath;
+      let nextResult = tube.reactionResult;
+
+      if (tube.hasSample && tube.reagentId) {
+        nextResult = calculateOrganicReaction(unknownCompound, tube.reagentId, nextHeated);
+      }
+
+      return {
+        ...tube,
+        isHeatedInWaterBath: nextHeated,
+        reactionResult: nextResult,
+      };
+    });
+  };
+
+  // Compute fill percentage for active tube
+  const fillPercentage =
+    (activeTube.hasSample ? 25 : 0) +
+    (activeTube.reagentId && !activeTube.litmusPaper ? 30 : 0);
+
+  return (
+    <div className="space-y-6">
+      {/* Top Section Header & Silent Reset */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-zinc-950 p-4 rounded-2xl border border-zinc-800 shadow-xl">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center">
+            <FlaskConical className="w-5 h-5 text-emerald-400" />
+          </div>
+          <div>
+            <h2 className="text-sm font-mono font-bold text-white uppercase tracking-wider flex items-center gap-2">
+              <span>Section 3: Organic Functional Group Tests</span>
+              <span className="text-[10px] px-2 py-0.5 rounded bg-zinc-800 text-emerald-400 border border-zinc-700">
+                FUNCTIONAL GROUP DETECTION
+              </span>
+            </h2>
+            <p className="text-[11px] font-mono text-zinc-400">
+              Systematically identify the functional group (aldehyde, ketone, carboxylic acid, alcohol, phenol, amine)
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={onResetSession}
+          className="px-3 py-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-200 text-xs font-mono rounded-xl border border-zinc-700 flex items-center gap-2 transition active:scale-95"
+          title="Silently assigns a new random unknown organic compound"
+        >
+          <RotateCcw className="w-3.5 h-3.5 text-emerald-400" />
+          <span>Reset Unknown Organic (Silent)</span>
+        </button>
+      </div>
+
+      {/* Main Bench Layout: Unknown Sample + Multi-Tube Rack + Reagents */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* ── LEFT: SAMPLE JAR & MULTI-TUBE WORKSTATION (7 cols) ───── */}
+        <div className="lg:col-span-7 space-y-4">
+          {/* Unknown Organic Sample Station */}
+          <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-4 shadow-xl">
+            <div className="flex items-center justify-between mb-3 border-b border-zinc-800/80 pb-2">
+              <span className="text-xs font-mono font-bold text-zinc-200 uppercase tracking-wider flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-emerald-400" />
+                <span>Unknown Organic Sample Container</span>
+              </span>
+              <span className="text-[10px] font-mono text-zinc-400 bg-zinc-900 px-2 py-0.5 rounded border border-zinc-800">
+                Sample Bottle #OG-{(sessionSeed % 47) + 1}
+              </span>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-center gap-4">
+              {/* Bottle SVG */}
+              <div className="flex flex-col items-center p-3 bg-zinc-900/60 border border-zinc-800 rounded-xl w-44 flex-shrink-0">
+                <svg width="60" height="75" viewBox="0 0 60 75" className="overflow-visible">
+                  <rect x="18" y="0" width="24" height="12" rx="2" fill="#71717a" stroke="#3f3f46" strokeWidth="1" />
+                  <path
+                    d="M 8 12 L 52 12 L 52 70 A 5 5 0 0 1 47 75 L 13 75 A 5 5 0 0 1 8 70 Z"
+                    fill="#18181b"
+                    stroke="#52525b"
+                    strokeWidth="1.5"
+                  />
+                  {/* Organic liquid / solid inside bottle */}
+                  <path
+                    d="M 11 36 Q 30 32 49 36 L 49 72 L 11 72 Z"
+                    fill={unknownCompound.color}
+                    fillOpacity="0.85"
+                  />
+                </svg>
+                <div className="text-[10px] font-mono text-zinc-300 font-bold mt-1 text-center">
+                  Unknown Organic
+                </div>
+                <div className="text-[9px] font-mono text-zinc-400 text-center capitalize">
+                  {unknownCompound.physicalState.replace("_", " ")}
+                </div>
+              </div>
+
+              {/* Physical Observation & Transfer Controls */}
+              <div className="flex-1 space-y-2.5 w-full">
+                <div className="p-2.5 bg-zinc-900/90 border border-zinc-800 rounded-lg text-xs font-mono text-zinc-300 space-y-1">
+                  <div>
+                    <span className="text-emerald-400 font-semibold">Appearance: </span>
+                    <span>{unknownCompound.appearanceDescription}</span>
+                  </div>
+                  <div>
+                    <span className="text-emerald-400 font-semibold">Odor Note: </span>
+                    <span>{unknownCompound.smellDescription}</span>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleAddSample}
+                  className="w-full py-2 px-3 bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-black text-xs font-mono font-bold rounded-lg transition flex items-center justify-center gap-1.5 shadow-md"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Transfer Fresh Aliquot (~1 mL) to {activeTube.label}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Test Tube Rack & Boiling Water Bath Arena */}
+          <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-4 shadow-xl space-y-4">
+            <div className="flex items-center justify-between border-b border-zinc-800/80 pb-2 flex-wrap gap-2">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-mono font-bold text-zinc-200 uppercase tracking-wider">
+                  Organic Test Tube Rack
+                </span>
+                <button
+                  type="button"
+                  onClick={handleAddNewTube}
+                  className="px-2 py-0.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[10px] font-mono rounded border border-zinc-700 flex items-center gap-1"
+                >
+                  <Plus className="w-3 h-3" />
+                  <span>New Clean Tube</span>
+                </button>
+              </div>
+
+              {/* Tubes selector tabs */}
+              <div className="flex items-center gap-1.5 overflow-x-auto py-1">
+                {tubes.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setActiveTubeId(t.id)}
+                    className={`px-2.5 py-1 text-xs font-mono rounded-md border transition ${
+                      activeTubeId === t.id
+                        ? "bg-emerald-500 text-black font-bold border-emerald-400 shadow-sm"
+                        : "bg-zinc-900 text-zinc-400 border-zinc-800 hover:bg-zinc-800"
+                    }`}
+                  >
+                    {t.label} {t.hasSample ? "•" : ""}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Test Tube Center Arena */}
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-8 py-2">
+              {/* Active Test Tube Render */}
+              <div className="flex flex-col items-center">
+                <ChemicalTestTube
+                  fillPercentage={fillPercentage}
+                  liquidColor={activeTube.reactionResult?.liquidColor || "rgba(255,255,255,0.1)"}
+                  liquidOpacity={activeTube.reactionResult?.liquidOpacity || 0.25}
+                  precipitateColor={activeTube.reactionResult?.precipitateColor}
+                  precipitateType={activeTube.reactionResult?.precipitateTexture}
+                  hasSilverMirror={activeTube.reactionResult?.hasSilverMirror}
+                  hasEffervescence={activeTube.reactionResult?.hasEffervescence}
+                  bubbleRate={7}
+                  isHeating={activeTube.isHeatedInWaterBath}
+                  hasDrySolid={activeTube.hasSample && unknownCompound.physicalState === "crystalline_solid" && !activeTube.reagentId}
+                  drySolidColor={unknownCompound.color}
+                  litmusPaper={activeTube.litmusPaper}
+                  tubeLabel={`${activeTube.label} (Active)`}
+                  isSelected={true}
+                />
+              </div>
+
+              {/* Water Bath & Tube Controls */}
+              <div className="flex-1 space-y-3 w-full max-w-xs">
+                <div className="text-[11px] font-mono text-zinc-400 uppercase font-bold">
+                  Apparatus Operations
+                </div>
+
+                {/* Hot Water Bath Station Toggle */}
+                <button
+                  type="button"
+                  onClick={handleToggleWaterBath}
+                  className={`w-full py-2.5 px-3 text-xs font-mono rounded-xl border transition flex items-center justify-between active:scale-95 ${
+                    activeTube.isHeatedInWaterBath
+                      ? "bg-rose-600 border-rose-500 text-white animate-pulse"
+                      : "bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border-zinc-700"
+                  }`}
+                >
+                  <span className="flex items-center gap-2">
+                    <Flame className="w-4 h-4 text-amber-400" />
+                    <span>
+                      {activeTube.isHeatedInWaterBath
+                        ? "Remove from Water Bath"
+                        : "Immerse in Boiling Water Bath"}
+                    </span>
+                  </span>
+                  <span className="text-[10px]">
+                    {activeTube.isHeatedInWaterBath ? "IN BATH" : "Cold"}
+                  </span>
+                </button>
+
+                <div className="p-2.5 bg-zinc-900 border border-zinc-800 rounded-xl text-[11px] font-mono text-zinc-400 leading-relaxed">
+                  Water Bath: <span className="text-emerald-400 font-bold">~85°C–90°C</span>. Essential for Tollens&apos; silver mirror, Fehling&apos;s reduction, and esterification reactions.
+                </div>
+
+                {/* Clean / Delete Tube */}
+                <button
+                  type="button"
+                  onClick={handleDeleteActiveTube}
+                  className="w-full py-2 px-3 bg-zinc-900 hover:bg-rose-950/60 hover:text-rose-300 text-zinc-400 text-xs font-mono rounded-lg border border-zinc-800 flex items-center justify-center gap-1.5 transition"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Discard {activeTube.label}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* ── RIGHT: REAGENTS RACK & SENSORY PHENOMENA (5 cols) ──────── */}
+        <div className="lg:col-span-5 space-y-4">
+          {/* Organic Reagent Shelf */}
+          <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-4 shadow-xl space-y-3">
+            <div className="flex items-center justify-between border-b border-zinc-800/80 pb-2">
+              <span className="text-xs font-mono font-bold text-zinc-200 uppercase tracking-wider flex items-center gap-2">
+                <Droplet className="w-4 h-4 text-emerald-400" />
+                <span>Diagnostic Reagent Shelf</span>
+              </span>
+              <span className="text-[10px] font-mono text-zinc-400">
+                Select Reagent
+              </span>
+            </div>
+
+            <p className="text-[11px] font-mono text-zinc-400 leading-relaxed">
+              Use a fresh test tube for each test. Add chosen reagent into the sample aliquot to observe diagnostic outcomes.
+            </p>
+
+            {/* Reagents Grid */}
+            <div className="grid grid-cols-2 gap-2 max-h-80 overflow-y-auto pr-1">
+              {ORGANIC_REAGENTS.map((reagent) => {
+                const isCurrent = activeTube.reagentId === reagent.id;
+                return (
+                  <button
+                    key={reagent.id}
+                    type="button"
+                    onClick={() => handleAddReagent(reagent.id)}
+                    className={`p-2.5 rounded-xl border text-left font-mono transition flex flex-col justify-between gap-1 ${
+                      isCurrent
+                        ? "bg-emerald-950/50 border-emerald-500 text-white shadow-md scale-[1.01]"
+                        : "bg-zinc-900/80 border-zinc-800 text-zinc-300 hover:bg-zinc-800 hover:border-zinc-700"
+                    }`}
+                  >
+                    <div className="text-xs font-bold leading-tight truncate">
+                      {reagent.commonLabel}
+                    </div>
+                    <div className="text-[9px] text-zinc-400 truncate">
+                      {reagent.name}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Observable Sensory Phenomenon Card */}
+          <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-4 shadow-xl space-y-2">
+            <div className="flex items-center justify-between border-b border-zinc-800/80 pb-2">
+              <span className="text-xs font-mono font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-2">
+                <Eye className="w-4 h-4 text-emerald-400" />
+                <span>Observable Phenomena ({activeTube.label})</span>
+              </span>
+              <span className="text-[10px] font-mono text-zinc-500">NO LABELS</span>
+            </div>
+
+            <div className="min-h-24 p-3 bg-zinc-900/70 border border-zinc-800 rounded-xl font-mono text-xs text-zinc-300 leading-relaxed flex items-start gap-2">
+              {activeTube.reactionResult ? (
+                <>
+                  <div className="w-2 h-2 rounded-full bg-emerald-400 mt-1.5 flex-shrink-0 animate-ping" />
+                  <div>{activeTube.reactionResult.sensoryDescription}</div>
+                </>
+              ) : (
+                <div className="text-zinc-500 italic">
+                  No reagent added yet. Transfer unknown sample and select a diagnostic reagent to observe behavior.
+                </div>
+              )}
+            </div>
+
+            <div className="text-[10px] font-mono text-zinc-500">
+              Note: Functional group identities and reaction mechanisms are never disclosed. All deductions must be recorded in your observation sheet.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ── STUDENT OBSERVATION SHEET ───────────────────────────────── */}
+      <ChemistryNotebookTable
+        tableName="Organic Analysis Student Observation & Inference Sheet"
+        initialColumns={["Test / Reagent Added", "Observation (Precipitate / Color / Mirror / Gas)", "Inference"]}
+        initialRows={5}
+        hintText="Record your manual observations (2,4-DNP, Tollens, Fehling, Iodoform, NaHCO3, Litmus, etc.) and deduced functional group."
+      />
+    </div>
+  );
+}
