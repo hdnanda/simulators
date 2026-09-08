@@ -8,38 +8,35 @@ export type SectionId = "salt_analysis" | "redox_titration" | "organic_tests";
 
 export type CationId =
   | "NH4+"
-  | "Pb2+"
-  | "Cu2+"
-  | "Fe3+"
+  | "Ca2+"
+  | "Ba2+"
+  | "Sr2+"
   | "Al3+"
   | "Zn2+"
-  | "Ba2+"
-  | "Ca2+"
-  | "Sr2+"
-  | "Ni2+";
+  | "Mg2+";
 
 export type AnionId =
   | "CO3_2-"
   | "Cl-"
   | "Br-"
-  | "I-"
   | "NO3-"
-  | "SO4_2-"
-  | "S_2-"
-  | "CH3COO-";
+  | "SO4_2-";
 
 export interface SaltDefinition {
   id: string;
   cation: CationId;
   anion: AnionId;
   formula: string;
+  group: "0" | "I" | "II" | "III" | "IV" | "V" | "VI";
+  osSolvent: "water" | "dil_hcl";
   appearance: {
     color: string;
-    texture: "fine_powder" | "crystalline" | "granular" | "needle_crystals";
+    texture: "fine_powder" | "crystalline" | "amorphous" | "needle_crystals";
     description: string;
+    odour: string;
   };
   flameTest: {
-    colorDirect: string; // CSS color string or description
+    colorDirect: string; // CSS color string
     colorCobalt: string; // View through cobalt blue glass
     description: string;
     hasFlameTest: boolean;
@@ -53,25 +50,30 @@ export interface SaltDefinition {
     sublimation: boolean;
     sensoryDescription: string;
   };
-  solubilityInWater: "very_soluble" | "sparingly_soluble" | "insoluble";
+  solubilityInWater: "very_soluble" | "insoluble";
+  solubilityInDilHcl: "very_soluble";
   solutionColor: string;
 }
 
 export const SALT_DATABASE: SaltDefinition[] = [
+  // 1. NH4Cl
   {
-    id: "S1_NH4Cl",
+    id: "NH4Cl",
     cation: "NH4+",
     anion: "Cl-",
     formula: "NH4Cl",
+    group: "0",
+    osSolvent: "water",
     appearance: {
       color: "#f8fafc",
-      texture: "fine_powder",
-      description: "White crystalline powder, uniform texture, dry and hygroscopic.",
+      texture: "crystalline",
+      description: "White crystalline powder/solid with a distinct sharp ammoniacal smell.",
+      odour: "Distinct ammoniacal / ammonium smell",
     },
     flameTest: {
-      colorDirect: "#fbbf24",
+      colorDirect: "#38bdf8",
       colorCobalt: "transparent",
-      description: "No characteristic persistent flame coloration; slight faint golden sparks.",
+      description: "No characteristic persistent flame coloration (slight faint blue/golden flicker only).",
       hasFlameTest: false,
     },
     dryHeating: {
@@ -83,105 +85,124 @@ export const SALT_DATABASE: SaltDefinition[] = [
         "Dense white fumes evolve rapidly and deposit as a solid white sublimation crust on the cooler upper walls of the test tube.",
     },
     solubilityInWater: "very_soluble",
-    solutionColor: "rgba(255, 255, 255, 0.1)",
+    solubilityInDilHcl: "very_soluble",
+    solutionColor: "rgba(255, 255, 255, 0.08)",
   },
+  // 2. NH4Br
   {
-    id: "S2_CuSO4",
-    cation: "Cu2+",
-    anion: "SO4_2-",
-    formula: "CuSO4·5H2O",
+    id: "NH4Br",
+    cation: "NH4+",
+    anion: "Br-",
+    formula: "NH4Br",
+    group: "0",
+    osSolvent: "water",
     appearance: {
-      color: "#2563eb",
+      color: "#f8fafc",
       texture: "crystalline",
-      description: "Brilliant deep blue translucent rhombic crystals.",
+      description: "White crystalline solid with a distinct sharp ammoniacal smell.",
+      odour: "Distinct ammoniacal / ammonium smell",
     },
     flameTest: {
-      colorDirect: "#06b6d4",
-      colorCobalt: "#0284c7",
-      description: "Bright persistent bluish-green flame with non-luminous flashes.",
-      hasFlameTest: true,
-    },
-    dryHeating: {
-      residueHot: "Dirty white / pale grey",
-      residueCold: "Dirty white",
-      decrepitation: false,
-      sublimation: false,
-      sensoryDescription:
-        "The vibrant blue crystals lose water, crumbling into an amorphous dirty-white powder with droplets of liquid condensing inside the test tube neck.",
-    },
-    solubilityInWater: "very_soluble",
-    solutionColor: "rgba(59, 130, 246, 0.4)",
-  },
-  {
-    id: "S3_FeCl3",
-    cation: "Fe3+",
-    anion: "Cl-",
-    formula: "FeCl3",
-    appearance: {
-      color: "#b45309",
-      texture: "granular",
-      description: "Yellowish-brown deliquescent crystalline flakes.",
-    },
-    flameTest: {
-      colorDirect: "#f59e0b",
+      colorDirect: "#38bdf8",
       colorCobalt: "transparent",
-      description: "No distinctive flame coloration (faint yellow from ambient moisture).",
+      description: "No characteristic persistent flame coloration.",
       hasFlameTest: false,
     },
     dryHeating: {
-      residueHot: "Dark reddish-brown",
-      residueCold: "Reddish-brown",
+      residueHot: "Faint yellowish white",
+      residueCold: "Faint yellowish white",
       decrepitation: false,
-      sublimation: false,
+      sublimation: true,
       sensoryDescription:
-        "Sample melts slightly; pungent choking acidic fumes evolve, leaving a dark reddish-brown residue.",
+        "Sublimes upon heating with dense fumes depositing as a pale whitish-yellow crust on the cooler tube walls.",
     },
     solubilityInWater: "very_soluble",
-    solutionColor: "rgba(245, 158, 11, 0.45)",
+    solubilityInDilHcl: "very_soluble",
+    solutionColor: "rgba(255, 255, 255, 0.08)",
   },
+  // 3. (NH4)2CO3
   {
-    id: "S4_PbNO32",
-    cation: "Pb2+",
-    anion: "NO3-",
-    formula: "Pb(NO3)2",
-    appearance: {
-      color: "#f1f5f9",
-      texture: "crystalline",
-      description: "White heavy crystalline powder, lustrous milk-white facets.",
-    },
-    flameTest: {
-      colorDirect: "#94a3b8",
-      colorCobalt: "transparent",
-      description: "Dull pale bluish-white non-persistent flame.",
-      hasFlameTest: false,
-    },
-    dryHeating: {
-      gasColor: "#991b1b",
-      gasSmell: "Pungent, irritating, suffocating odor",
-      residueHot: "Reddish-brown / dark yellow",
-      residueCold: "Pale yellow (PbO) fusing into glass",
-      decrepitation: true,
-      sublimation: false,
-      sensoryDescription:
-        "Sharp cracking (decrepitation) sounds accompany heating; copious reddish-brown pungent fumes fill the tube, leaving a bright yellow residue that fuses into the glass.",
-    },
-    solubilityInWater: "very_soluble",
-    solutionColor: "rgba(255, 255, 255, 0.1)",
-  },
-  {
-    id: "S5_BaCl2",
-    cation: "Ba2+",
-    anion: "Cl-",
-    formula: "BaCl2·2H2O",
+    id: "NH42CO3",
+    cation: "NH4+",
+    anion: "CO3_2-",
+    formula: "(NH4)2CO3",
+    group: "0",
+    osSolvent: "water",
     appearance: {
       color: "#ffffff",
       texture: "crystalline",
-      description: "White crystalline solid, dense granular particles.",
+      description: "White crystalline solid with a strong pungent ammoniacal smell.",
+      odour: "Strong ammoniacal / ammonium smell",
+    },
+    flameTest: {
+      colorDirect: "#38bdf8",
+      colorCobalt: "transparent",
+      description: "No characteristic flame coloration.",
+      hasFlameTest: false,
+    },
+    dryHeating: {
+      residueHot: "None",
+      residueCold: "None",
+      decrepitation: false,
+      sublimation: true,
+      sensoryDescription:
+        "Decomposes and sublimes completely upon heating; pungent ammoniacal fumes evolve with liquid droplets condensing on the upper tube neck, leaving virtually no residue.",
+    },
+    solubilityInWater: "very_soluble",
+    solubilityInDilHcl: "very_soluble",
+    solutionColor: "rgba(255, 255, 255, 0.08)",
+  },
+  // 4. CaCO3
+  {
+    id: "CaCO3",
+    cation: "Ca2+",
+    anion: "CO3_2-",
+    formula: "CaCO3",
+    group: "V",
+    osSolvent: "dil_hcl",
+    appearance: {
+      color: "#ffffff",
+      texture: "amorphous",
+      description: "White amorphous solid / chalky powder, completely odourless.",
+      odour: "Odourless",
+    },
+    flameTest: {
+      colorDirect: "#ea580c",
+      colorCobalt: "#c084fc",
+      description:
+        "Characteristic persistent brick-red flame; flashes light violet through cobalt blue glass.",
+      hasFlameTest: true,
+    },
+    dryHeating: {
+      residueHot: "Infusible glowing white",
+      residueCold: "White",
+      decrepitation: false,
+      sublimation: false,
+      sensoryDescription:
+        "Glows with a dazzling bright white luminescence in the flame (limelight effect); does not melt, leaving an infusible white residue.",
+    },
+    solubilityInWater: "insoluble",
+    solubilityInDilHcl: "very_soluble",
+    solutionColor: "rgba(255, 255, 255, 0.08)",
+  },
+  // 5. BaCl2
+  {
+    id: "BaCl2",
+    cation: "Ba2+",
+    anion: "Cl-",
+    formula: "BaCl2",
+    group: "V",
+    osSolvent: "water",
+    appearance: {
+      color: "#ffffff",
+      texture: "crystalline",
+      description: "White crystalline solid, dense granular particles, odourless.",
+      odour: "Odourless",
     },
     flameTest: {
       colorDirect: "#84cc16",
       colorCobalt: "#22c55e",
-      description: "Persistent, vivid apple-green flame coloration.",
+      description: "Persistent, vivid apple-green / grassy-green flame coloration.",
       hasFlameTest: true,
     },
     dryHeating: {
@@ -190,25 +211,63 @@ export const SALT_DATABASE: SaltDefinition[] = [
       decrepitation: false,
       sublimation: false,
       sensoryDescription:
-        "Loss of water of crystallization accompanied by minor crackles; leaves an opaque dry white anhydrous powder.",
+        "Crackling sounds accompany the loss of water of crystallization; leaves an opaque dry white anhydrous residue.",
     },
     solubilityInWater: "very_soluble",
-    solutionColor: "rgba(255, 255, 255, 0.1)",
+    solubilityInDilHcl: "very_soluble",
+    solutionColor: "rgba(255, 255, 255, 0.08)",
   },
+  // 6. Ba(NO3)2
   {
-    id: "S6_CaCl2",
-    cation: "Ca2+",
-    anion: "Cl-",
-    formula: "CaCl2",
+    id: "BaNO32",
+    cation: "Ba2+",
+    anion: "NO3-",
+    formula: "Ba(NO3)2",
+    group: "V",
+    osSolvent: "water",
     appearance: {
-      color: "#f8fafc",
-      texture: "granular",
-      description: "White deliquescent granules, readily absorbing atmospheric moisture.",
+      color: "#ffffff",
+      texture: "crystalline",
+      description: "White crystalline solid, lustrous facets, odourless.",
+      odour: "Odourless",
     },
     flameTest: {
-      colorDirect: "#ea580c",
-      colorCobalt: "#a855f7",
-      description: "Characteristic brick-red flame; flashes light purple through cobalt glass.",
+      colorDirect: "#84cc16",
+      colorCobalt: "#22c55e",
+      description: "Persistent, vivid apple-green / grassy-green flame coloration.",
+      hasFlameTest: true,
+    },
+    dryHeating: {
+      residueHot: "Yellowish white",
+      residueCold: "Pale yellow-white",
+      decrepitation: true,
+      sublimation: false,
+      sensoryDescription:
+        "Sharp decrepitation (cracking) sounds on heating; on prolonged heating, faint brownish fumes evolve leaving a pale yellowish-white residue.",
+    },
+    solubilityInWater: "very_soluble",
+    solubilityInDilHcl: "very_soluble",
+    solutionColor: "rgba(255, 255, 255, 0.08)",
+  },
+  // 7. SrCl2
+  {
+    id: "SrCl2",
+    cation: "Sr2+",
+    anion: "Cl-",
+    formula: "SrCl2",
+    group: "V",
+    osSolvent: "water",
+    appearance: {
+      color: "#ffffff",
+      texture: "crystalline",
+      description: "White crystalline needles/granules, odourless.",
+      odour: "Odourless",
+    },
+    flameTest: {
+      colorDirect: "#e11d48",
+      colorCobalt: "#be123c",
+      description:
+        "Intense, radiant crimson-red flame coloration; persists vividly through cobalt blue glass as purple-red.",
       hasFlameTest: true,
     },
     dryHeating: {
@@ -217,80 +276,30 @@ export const SALT_DATABASE: SaltDefinition[] = [
       decrepitation: false,
       sublimation: false,
       sensoryDescription:
-        "White solid swells and foams slightly as moisture is driven off, settling into a white porous lump.",
+        "Water of crystallization escapes and condenses on upper tube walls; leaves an opaque white porous residue.",
     },
     solubilityInWater: "very_soluble",
-    solutionColor: "rgba(255, 255, 255, 0.1)",
+    solubilityInDilHcl: "very_soluble",
+    solutionColor: "rgba(255, 255, 255, 0.08)",
   },
+  // 8. Al2(SO4)3
   {
-    id: "S7_SrNO32",
-    cation: "Sr2+",
-    anion: "NO3-",
-    formula: "Sr(NO3)2",
-    appearance: {
-      color: "#ffffff",
-      texture: "fine_powder",
-      description: "Fine white crystalline powder, free-flowing.",
-    },
-    flameTest: {
-      colorDirect: "#e11d48",
-      colorCobalt: "#be123c",
-      description: "Intense, radiant crimson-red flame; persists through cobalt glass as purple-red.",
-      hasFlameTest: true,
-    },
-    dryHeating: {
-      gasColor: "#991b1b",
-      residueHot: "White",
-      residueCold: "White",
-      decrepitation: true,
-      sublimation: false,
-      sensoryDescription:
-        "Decrepitation accompanied by evolution of dense reddish-brown fumes that intensify upon prolonged heating.",
-    },
-    solubilityInWater: "very_soluble",
-    solutionColor: "rgba(255, 255, 255, 0.1)",
-  },
-  {
-    id: "S8_ZnSO4",
-    cation: "Zn2+",
-    anion: "SO4_2-",
-    formula: "ZnSO4·7H2O",
-    appearance: {
-      color: "#ffffff",
-      texture: "needle_crystals",
-      description: "Colorless needle-like prismatic crystals, efflorescent.",
-    },
-    flameTest: {
-      colorDirect: "#a1a1aa",
-      colorCobalt: "transparent",
-      description: "No characteristic flame coloration (faint whitish glow).",
-      hasFlameTest: false,
-    },
-    dryHeating: {
-      residueHot: "Yellow (ZnO hot)",
-      residueCold: "White (ZnO cold)",
-      decrepitation: false,
-      sublimation: false,
-      sensoryDescription:
-        "Water vapor condenses on upper walls; on strong heating, the residue turns distinctly bright yellow when hot, and completely returns to pure white upon cooling.",
-    },
-    solubilityInWater: "very_soluble",
-    solutionColor: "rgba(255, 255, 255, 0.1)",
-  },
-  {
-    id: "S9_Al2SO43",
+    id: "Al2SO43",
     cation: "Al3+",
     anion: "SO4_2-",
     formula: "Al2(SO4)3",
+    group: "III",
+    osSolvent: "water",
     appearance: {
       color: "#f8fafc",
       texture: "fine_powder",
-      description: "White lustrous crystalline powder.",
+      description: "White crystalline powder / lustrous particles, odourless.",
+      odour: "Odourless",
     },
     flameTest: {
-      colorDirect: "#71717a",
+      colorDirect: "#38bdf8",
       colorCobalt: "transparent",
-      description: "No distinctive flame coloration.",
+      description: "No characteristic flame coloration.",
       hasFlameTest: false,
     },
     dryHeating: {
@@ -299,189 +308,174 @@ export const SALT_DATABASE: SaltDefinition[] = [
       decrepitation: false,
       sublimation: false,
       sensoryDescription:
-        "Swells into a porous white mass with release of moisture; remains white when hot and cold.",
+        "Swells up into a porous white mass with release of moisture; residue remains white both when hot and cold.",
     },
     solubilityInWater: "very_soluble",
-    solutionColor: "rgba(255, 255, 255, 0.1)",
+    solubilityInDilHcl: "very_soluble",
+    solutionColor: "rgba(255, 255, 255, 0.08)",
   },
+  // 9. ZnSO4
   {
-    id: "S10_NiSO4",
-    cation: "Ni2+",
-    anion: "SO4_2-",
-    formula: "NiSO4·6H2O",
-    appearance: {
-      color: "#10b981",
-      texture: "crystalline",
-      description: "Emerald green octahedral crystals.",
-    },
-    flameTest: {
-      colorDirect: "#52525b",
-      colorCobalt: "transparent",
-      description: "No characteristic flame color.",
-      hasFlameTest: false,
-    },
-    dryHeating: {
-      residueHot: "Yellow-green / dirty yellow",
-      residueCold: "Dirty yellow",
-      decrepitation: false,
-      sublimation: false,
-      sensoryDescription:
-        "Vivid emerald green crystals lose water of crystallization, turning into a dull yellowish-green anhydrous crust.",
-    },
-    solubilityInWater: "very_soluble",
-    solutionColor: "rgba(16, 185, 129, 0.35)",
-  },
-  {
-    id: "S11_CH3COONa",
-    cation: "NH4+",
-    anion: "CH3COO-",
-    formula: "CH3COONa·3H2O",
-    appearance: {
-      color: "#ffffff",
-      texture: "crystalline",
-      description: "White crystalline powder with faint vinegar-like nuance.",
-    },
-    flameTest: {
-      colorDirect: "#f59e0b",
-      colorCobalt: "transparent",
-      description: "Persistent golden-yellow flame.",
-      hasFlameTest: true,
-    },
-    dryHeating: {
-      residueHot: "Black carbonaceous",
-      residueCold: "Greyish black",
-      decrepitation: false,
-      sublimation: false,
-      sensoryDescription:
-        "Melts into a liquid, chars with strong smell of burning sugar/acetone, leaving a black carbonaceous residue.",
-    },
-    solubilityInWater: "very_soluble",
-    solutionColor: "rgba(255, 255, 255, 0.1)",
-  },
-  {
-    id: "S12_ZnS",
+    id: "ZnSO4",
     cation: "Zn2+",
-    anion: "S_2-",
-    formula: "ZnS",
+    anion: "SO4_2-",
+    formula: "ZnSO4",
+    group: "IV",
+    osSolvent: "water",
     appearance: {
-      color: "#e2e8f0",
-      texture: "fine_powder",
-      description: "Off-white to pale yellowish-grey powder.",
+      color: "#ffffff",
+      texture: "needle_crystals",
+      description: "Colorless to white needle-like prismatic crystals, odourless.",
+      odour: "Odourless",
     },
     flameTest: {
-      colorDirect: "#71717a",
+      colorDirect: "#38bdf8",
       colorCobalt: "transparent",
-      description: "No distinctive flame coloration.",
+      description: "No characteristic flame coloration.",
       hasFlameTest: false,
     },
     dryHeating: {
-      residueHot: "Yellow",
+      residueHot: "Bright Yellow",
       residueCold: "White",
       decrepitation: false,
       sublimation: false,
       sensoryDescription:
-        "Fumes with choking smell of burning sulphur; residue turns yellow when hot, returning to white when cold.",
+        "Water droplets condense on the upper tube neck; upon strong heating, the solid turns bright yellow when hot, and completely turns back to pure white on cooling.",
     },
-    solubilityInWater: "insoluble",
-    solutionColor: "rgba(255, 255, 255, 0.1)",
+    solubilityInWater: "very_soluble",
+    solubilityInDilHcl: "very_soluble",
+    solutionColor: "rgba(255, 255, 255, 0.08)",
   },
+  // 10. MgSO4
   {
-    id: "S13_CaCO3",
-    cation: "Ca2+",
-    anion: "CO3_2-",
-    formula: "CaCO3",
+    id: "MgSO4",
+    cation: "Mg2+",
+    anion: "SO4_2-",
+    formula: "MgSO4",
+    group: "VI",
+    osSolvent: "water",
     appearance: {
       color: "#ffffff",
       texture: "fine_powder",
-      description: "Fine, chalky, dense white amorphous powder.",
+      description: "White crystalline powder / granular solid, odourless.",
+      odour: "Odourless",
     },
     flameTest: {
-      colorDirect: "#ea580c",
-      colorCobalt: "#a855f7",
-      description: "Brick-red flame flashes when moistened with conc. HCl.",
-      hasFlameTest: true,
+      colorDirect: "#38bdf8",
+      colorCobalt: "transparent",
+      description: "No characteristic flame coloration.",
+      hasFlameTest: false,
     },
     dryHeating: {
-      residueHot: "White glowing",
+      residueHot: "White",
       residueCold: "White",
       decrepitation: false,
       sublimation: false,
       sensoryDescription:
-        "Glows brightly in the flame (limelight effect); no melting, leaves an infusible white residue.",
-    },
-    solubilityInWater: "insoluble",
-    solutionColor: "rgba(255, 255, 255, 0.1)",
-  },
-  {
-    id: "S14_KI",
-    cation: "Pb2+",
-    anion: "I-",
-    formula: "KI",
-    appearance: {
-      color: "#ffffff",
-      texture: "crystalline",
-      description: "White cubic crystals, slightly hygroscopic.",
-    },
-    flameTest: {
-      colorDirect: "#c084fc",
-      colorCobalt: "#e879f9",
-      description: "Pale violet flame coloration visible, especially through cobalt glass as crimson.",
-      hasFlameTest: true,
-    },
-    dryHeating: {
-      gasColor: "#9333ea",
-      residueHot: "Yellowish brown",
-      residueCold: "Yellowish",
-      decrepitation: true,
-      sublimation: false,
-      sensoryDescription:
-        "Crackling sounds; dense violet vapours evolve which condense as violet-black metallic crystals on cooler glass walls.",
+        "Loses water of crystallization with mild boiling sounds, leaving an opaque white mass.",
     },
     solubilityInWater: "very_soluble",
-    solutionColor: "rgba(255, 255, 255, 0.1)",
+    solubilityInDilHcl: "very_soluble",
+    solutionColor: "rgba(255, 255, 255, 0.08)",
+  },
+  // 11. MgCO3
+  {
+    id: "MgCO3",
+    cation: "Mg2+",
+    anion: "CO3_2-",
+    formula: "MgCO3",
+    group: "VI",
+    osSolvent: "dil_hcl",
+    appearance: {
+      color: "#ffffff",
+      texture: "fine_powder",
+      description:
+        "White crystalline / light powder, faint ammonium-smell-adjacent notation on laboratory sheet.",
+      odour: "Faint ammonium-smell-adjacent note on lab sheet",
+    },
+    flameTest: {
+      colorDirect: "#38bdf8",
+      colorCobalt: "transparent",
+      description: "No characteristic flame coloration.",
+      hasFlameTest: false,
+    },
+    dryHeating: {
+      residueHot: "White",
+      residueCold: "White",
+      decrepitation: false,
+      sublimation: false,
+      sensoryDescription: "Does not melt; leaves an infusible white residue.",
+    },
+    solubilityInWater: "insoluble",
+    solubilityInDilHcl: "very_soluble",
+    solutionColor: "rgba(255, 255, 255, 0.08)",
   },
 ];
 
 export type SaltReagentId =
+  | "distilled_water"
   | "dil_hcl"
   | "dil_h2so4"
   | "conc_h2so4"
+  | "dil_ch3cooh"
   | "naoh"
+  | "nh4cl_solid"
   | "nh4oh"
+  | "h2s_water"
+  | "amm_carbonate"
+  | "na2hpo4"
+  | "k2cro4"
+  | "amm_sulphate"
+  | "amm_oxalate"
   | "bacl2"
   | "agno3"
-  | "ki"
-  | "k4fe_cn6"
-  | "limewater"
+  | "cu_turnings"
   | "feso4_brownring"
-  | "lead_acetate_paper"
-  | "amm_oxalate"
-  | "dmg"
-  | "distilled_water";
+  | "lead_acetate"
+  | "k4fe_cn6"
+  | "litmus_lake"
+  | "nessler"
+  | "chromyl_reagents"
+  | "cl2_water_ccl4";
 
 export interface ReagentInfo {
   id: SaltReagentId;
   name: string;
   formula: string;
+  category: "Solvents & Acids" | "Group Reagents" | "Confirmatory";
   color: string;
 }
 
 export const SALT_REAGENTS: ReagentInfo[] = [
-  { id: "dil_hcl", name: "Dilute HCl", formula: "dil. HCl", color: "#f8fafc" },
-  { id: "dil_h2so4", name: "Dilute H₂SO₄", formula: "dil. H₂SO₄", color: "#f8fafc" },
-  { id: "conc_h2so4", name: "Conc. H₂SO₄", formula: "conc. H₂SO₄", color: "#fef08a" },
-  { id: "naoh", name: "Sodium Hydroxide", formula: "NaOH (aq)", color: "#f8fafc" },
-  { id: "nh4oh", name: "Ammonium Hydroxide", formula: "NH₄OH (aq)", color: "#f8fafc" },
-  { id: "bacl2", name: "Barium Chloride", formula: "BaCl₂ (aq)", color: "#f8fafc" },
-  { id: "agno3", name: "Silver Nitrate", formula: "AgNO₃ (aq)", color: "#e2e8f0" },
-  { id: "ki", name: "Potassium Iodide", formula: "KI (aq)", color: "#fef08a" },
-  { id: "k4fe_cn6", name: "Potassium Ferrocyanide", formula: "K₄[Fe(CN)₆]", color: "#fef08a" },
-  { id: "limewater", name: "Fresh Lime Water", formula: "Ca(OH)₂ (aq)", color: "#f8fafc" },
-  { id: "feso4_brownring", name: "Fresh FeSO₄", formula: "FeSO₄ (aq)", color: "#bbf7d0" },
-  { id: "lead_acetate_paper", name: "Lead Acetate Paper", formula: "(CH₃COO)₂Pb", color: "#ffffff" },
-  { id: "amm_oxalate", name: "Ammonium Oxalate", formula: "(NH₄)₂C₂O₄", color: "#f8fafc" },
-  { id: "dmg", name: "DMG Reagent", formula: "Dimethylglyoxime", color: "#f8fafc" },
-  { id: "distilled_water", name: "Distilled Water", formula: "H₂O", color: "#e0f2fe" },
+  // Solvents & Acids
+  { id: "distilled_water", name: "Distilled Water", formula: "H₂O", category: "Solvents & Acids", color: "#e0f2fe" },
+  { id: "dil_hcl", name: "Dilute HCl", formula: "dil. HCl", category: "Solvents & Acids", color: "#f8fafc" },
+  { id: "dil_h2so4", name: "Dilute H₂SO₄", formula: "dil. H₂SO₄", category: "Solvents & Acids", color: "#f8fafc" },
+  { id: "conc_h2so4", name: "Conc. H₂SO₄", formula: "conc. H₂SO₄", category: "Solvents & Acids", color: "#fef08a" },
+  { id: "dil_ch3cooh", name: "Dilute Acetic Acid", formula: "CH₃COOH", category: "Solvents & Acids", color: "#f8fafc" },
+
+  // Group Reagents & Bases
+  { id: "naoh", name: "Sodium Hydroxide", formula: "NaOH (aq)", category: "Group Reagents", color: "#f8fafc" },
+  { id: "nh4cl_solid", name: "Solid Ammonium Chloride", formula: "NH₄Cl (solid)", category: "Group Reagents", color: "#f8fafc" },
+  { id: "nh4oh", name: "Ammonium Hydroxide", formula: "NH₄OH (aq)", category: "Group Reagents", color: "#f8fafc" },
+  { id: "h2s_water", name: "Hydrogen Sulphide Water", formula: "H₂S (aq)", category: "Group Reagents", color: "#f1f5f9" },
+  { id: "amm_carbonate", name: "Ammonium Carbonate", formula: "(NH₄)₂CO₃ (aq)", category: "Group Reagents", color: "#f8fafc" },
+  { id: "na2hpo4", name: "Disodium Hydrogen Phosphate", formula: "Na₂HPO₄ (aq)", category: "Group Reagents", color: "#f8fafc" },
+
+  // Confirmatory Reagents
+  { id: "k2cro4", name: "Potassium Chromate", formula: "K₂CrO₄ (aq)", category: "Confirmatory", color: "#fde047" },
+  { id: "amm_sulphate", name: "Ammonium Sulphate", formula: "(NH₄)₂SO₄ (aq)", category: "Confirmatory", color: "#f8fafc" },
+  { id: "amm_oxalate", name: "Ammonium Oxalate", formula: "(NH₄)₂C₂O₄ (aq)", category: "Confirmatory", color: "#f8fafc" },
+  { id: "k4fe_cn6", name: "Potassium Ferrocyanide", formula: "K₄[Fe(CN)₆] (aq)", category: "Confirmatory", color: "#fef08a" },
+  { id: "litmus_lake", name: "Blue Litmus Solution", formula: "Blue Litmus", category: "Confirmatory", color: "#3b82f6" },
+  { id: "nessler", name: "Nessler's Reagent", formula: "K₂[HgI₄] (aq)", category: "Confirmatory", color: "#fef08a" },
+  { id: "bacl2", name: "Barium Chloride", formula: "BaCl₂ (aq)", category: "Confirmatory", color: "#f8fafc" },
+  { id: "agno3", name: "Silver Nitrate", formula: "AgNO₃ (aq)", category: "Confirmatory", color: "#e2e8f0" },
+  { id: "cu_turnings", name: "Copper Turnings", formula: "Cu turnings", category: "Confirmatory", color: "#b45309" },
+  { id: "feso4_brownring", name: "Fresh FeSO₄ Solution", formula: "FeSO₄ (aq)", category: "Confirmatory", color: "#bbf7d0" },
+  { id: "lead_acetate", name: "Lead Acetate Solution", formula: "(CH₃COO)₂Pb (aq)", category: "Confirmatory", color: "#ffffff" },
+  { id: "chromyl_reagents", name: "Chromyl Chloride Pack", formula: "Solid K₂Cr₂O₇ + conc. H₂SO₄", category: "Confirmatory", color: "#ea580c" },
+  { id: "cl2_water_ccl4", name: "Chlorine Water + CCl₄", formula: "Cl₂ (aq) + CCl₄", category: "Confirmatory", color: "#f59e0b" },
 ];
 
 export interface WetReactionResult {
@@ -496,622 +490,660 @@ export interface WetReactionResult {
   dissolvesInExcess?: boolean;
 }
 
+export interface ReactionOptions {
+  solvent?: "none" | "water" | "dil_hcl";
+  isScratched?: boolean;
+  allReagents?: Partial<Record<SaltReagentId, number>>;
+  limeWaterStage?: number;
+}
+
 export function calculateSaltReaction(
   salt: SaltDefinition,
   reagentId: SaltReagentId,
-  dropCount: number,
-  hasWater: boolean,
-  hasHeated: boolean = false
+  dropCount: number = 1,
+  hasWater: boolean = false,
+  hasHeated: boolean = false,
+  options?: ReactionOptions
 ): WetReactionResult {
   const { cation, anion } = salt;
+  const solvent = options?.solvent || (hasWater ? "water" : "none");
+  const isScratched = options?.isScratched ?? false;
+  const allReagents: Partial<Record<SaltReagentId, number>> = options?.allReagents || {};
 
-  if (reagentId === "dil_hcl") {
-    if (anion === "CO3_2-") {
+  // 1. DISTILLED WATER (SOLVENT ADDITION)
+  if (reagentId === "distilled_water") {
+    if (salt.solubilityInWater === "insoluble") {
       return {
-        liquidColor: "#f8fafc",
-        liquidOpacity: 0.2,
-        hasEffervescence: true,
-        bubbleRate: 8,
-        sensoryDescription:
-          "Brisk effervescence of a colorless, odorless gas. Test tube feels slightly chilled. Passing gas into lime water turns it milky.",
-      };
-    }
-    if (anion === "S_2-") {
-      return {
-        liquidColor: "#e2e8f0",
-        liquidOpacity: 0.3,
-        hasEffervescence: true,
-        bubbleRate: 5,
-        sensoryDescription:
-          "Effervescence of a colorless gas with intense, characteristic rotten-egg smell. Moist lead acetate paper held over mouth turns black.",
-      };
-    }
-    if (cation === "Pb2+") {
-      return {
-        liquidColor: "#ffffff",
-        liquidOpacity: 0.2,
+        liquidColor: "rgba(255, 255, 255, 0.2)",
+        liquidOpacity: 0.35,
         precipitateColor: "#ffffff",
         precipitateType: "heavy",
         hasEffervescence: false,
-        sensoryDescription: hasHeated
-          ? "White precipitate dissolves completely on boiling/heating, reappearing as glistening crystals on cooling."
-          : "Heavy white precipitate formed, insoluble in cold water.",
+        sensoryDescription:
+          "White solid remains completely undissolved at the bottom of the tube; liquid remains cloudy and turbid with suspended particles even upon vigorous shaking. (Insoluble in cold and hot water).",
       };
     }
     return {
-      liquidColor: hasWater ? salt.solutionColor : "rgba(255,255,255,0.1)",
+      liquidColor: "rgba(255, 255, 255, 0.08)",
       liquidOpacity: 0.2,
       hasEffervescence: false,
-      sensoryDescription: "No visible precipitation or gas evolution observed.",
+      sensoryDescription:
+        "White crystalline solid dissolves completely upon swirling, yielding a crystal-clear, colourless solution (Original Solution prepared in water).",
     };
   }
 
+  // 2. DILUTE HYDROCHLORIC ACID (dil_hcl)
+  if (reagentId === "dil_hcl") {
+    if (solvent === "none" || solvent === "dil_hcl") {
+      // Carbonates dissolve in dil HCl with brisk effervescence
+      if (anion === "CO3_2-") {
+        return {
+          liquidColor: "rgba(255, 255, 255, 0.08)",
+          liquidOpacity: 0.2,
+          hasEffervescence: true,
+          bubbleRate: 8,
+          sensoryDescription:
+            "Brisk effervescence of a colourless, odourless gas (turns lime water milky). The solid dissolves completely, producing a crystal-clear, colourless Original Solution (O.S. in dilute HCl).",
+        };
+      }
+      return {
+        liquidColor: "rgba(255, 255, 255, 0.08)",
+        liquidOpacity: 0.2,
+        hasEffervescence: false,
+        sensoryDescription:
+          "Solid dissolves completely in dilute HCl without gas evolution, producing a clear, colourless solution.",
+      };
+    }
+
+    // When added to an already prepared solution as Group I Reagent:
+    return {
+      liquidColor: "rgba(255, 255, 255, 0.08)",
+      liquidOpacity: 0.2,
+      hasEffervescence: false,
+      sensoryDescription: "No precipitate formed with dilute HCl.",
+    };
+  }
+
+  // 3. DILUTE SULPHURIC ACID (dil_h2so4)
   if (reagentId === "dil_h2so4") {
     if (anion === "CO3_2-") {
       return {
-        liquidColor: "#f8fafc",
+        liquidColor: "rgba(255, 255, 255, 0.08)",
         liquidOpacity: 0.2,
         hasEffervescence: true,
         bubbleRate: 9,
         sensoryDescription:
-          "Rapid, vigorous effervescence of a colorless, odorless gas which turns lime water milky.",
-      };
-    }
-    if (anion === "S_2-") {
-      return {
-        liquidColor: "#cbd5e1",
-        liquidOpacity: 0.3,
-        hasEffervescence: true,
-        bubbleRate: 6,
-        sensoryDescription:
-          "Brisk evolution of a colorless gas with suffocating rotten-egg odor.",
-      };
-    }
-    if (anion === "CH3COO-") {
-      return {
-        liquidColor: "#f8fafc",
-        liquidOpacity: 0.2,
-        hasEffervescence: false,
-        sensoryDescription:
-          "Distinct pungent smell of vinegar (acetic acid) perceived on warming the mixture.",
-      };
-    }
-    if (cation === "Ba2+" || cation === "Sr2+" || cation === "Pb2+") {
-      return {
-        liquidColor: "#ffffff",
-        liquidOpacity: 0.2,
-        precipitateColor: "#ffffff",
-        precipitateType: "heavy",
-        hasEffervescence: false,
-        sensoryDescription:
-          "Immediate formation of a dense, heavy white precipitate insoluble on boiling.",
+          "Rapid, vigorous effervescence of a colourless, odourless gas which turns lime water milky. Test tube feels slightly cool to touch.",
       };
     }
     return {
-      liquidColor: hasWater ? salt.solutionColor : "rgba(255,255,255,0.1)",
+      liquidColor: "rgba(255, 255, 255, 0.08)",
       liquidOpacity: 0.2,
       hasEffervescence: false,
-      sensoryDescription: "No effervescence or visible change.",
+      sensoryDescription:
+        "No effervescence or gas evolution observed with dilute sulphuric acid in cold or on gentle warming.",
     };
   }
 
+  // 4. CONCENTRATED SULPHURIC ACID (conc_h2so4)
   if (reagentId === "conc_h2so4") {
     if (anion === "Cl-") {
       return {
-        liquidColor: "#f8fafc",
+        liquidColor: "rgba(255, 255, 255, 0.08)",
         liquidOpacity: 0.2,
-        hasEffervescence: true,
-        bubbleRate: 4,
-        sensoryDescription:
-          "Colorless gas with pungent suffocating odor evolved. Dense white fumes form when a glass rod dipped in ammonium hydroxide is held at mouth of tube.",
-      };
-    }
-    if (anion === "NO3-") {
-      return {
-        liquidColor: "#fef08a",
-        liquidOpacity: 0.3,
         hasEffervescence: true,
         bubbleRate: 5,
         sensoryDescription:
-          "Pungent reddish-brown fumes evolve slowly, intensifying significantly into dense brown fumes upon warming (or on adding copper turnings).",
-      };
-    }
-    if (anion === "I-") {
-      return {
-        liquidColor: "#581c87",
-        liquidOpacity: 0.7,
-        precipitateColor: "#3b0764",
-        precipitateType: "fine",
-        hasEffervescence: true,
-        bubbleRate: 6,
-        sensoryDescription:
-          "Deep violet vapours evolve rapidly, condensing into shiny black-violet crystals on the upper cooler portions of the test tube. Mixture turns dark brown-black.",
-      };
-    }
-    if (anion === "CH3COO-") {
-      return {
-        liquidColor: "#f8fafc",
-        liquidOpacity: 0.2,
-        hasEffervescence: false,
-        sensoryDescription:
-          "Intense, sharp vinegar odor evolved; if ethanol is added and heated, a sweet fruity ester fragrance is detected.",
-      };
-    }
-    return {
-      liquidColor: "rgba(255, 255, 255, 0.2)",
-      liquidOpacity: 0.3,
-      hasEffervescence: false,
-      sensoryDescription: "No noticeable gas evolution or coloration.",
-    };
-  }
-
-  if (reagentId === "naoh") {
-    const isExcess = dropCount >= 6;
-
-    if (cation === "NH4+") {
-      return {
-        liquidColor: "#f8fafc",
-        liquidOpacity: 0.2,
-        hasEffervescence: false,
-        sensoryDescription:
-          "Sharp, choking, pungent ammoniacal smell evolved on warming. Turns moist red litmus paper blue, and gives dense white fumes with conc. HCl rod.",
-      };
-    }
-    if (cation === "Cu2+") {
-      return {
-        liquidColor: "#38bdf8",
-        liquidOpacity: 0.4,
-        precipitateColor: "#0284c7",
-        precipitateType: "gelatinous",
-        hasEffervescence: false,
-        sensoryDescription: hasHeated
-          ? "Light blue precipitate turns into a dense black precipitate (CuO) upon heating."
-          : "Pale light-blue precipitate formed, insoluble in excess sodium hydroxide.",
-      };
-    }
-    if (cation === "Fe3+") {
-      return {
-        liquidColor: "#78350f",
-        liquidOpacity: 0.5,
-        precipitateColor: "#9a3412",
-        precipitateType: "flocculent",
-        hasEffervescence: false,
-        sensoryDescription:
-          "Bulky reddish-brown precipitate formed immediately, insoluble in excess reagent.",
-      };
-    }
-    if (cation === "Al3+") {
-      if (isExcess) {
-        return {
-          liquidColor: "rgba(255,255,255,0.1)",
-          liquidOpacity: 0.15,
-          hasEffervescence: false,
-          sensoryDescription:
-            "Gelatinous white precipitate dissolves completely in excess NaOH to yield a clear colorless solution.",
-        };
-      }
-      return {
-        liquidColor: "#ffffff",
-        liquidOpacity: 0.3,
-        precipitateColor: "#ffffff",
-        precipitateType: "gelatinous",
-        hasEffervescence: false,
-        sensoryDescription:
-          "Gelatinous translucent white precipitate formed. (Notice behavior if further excess drops are added).",
-      };
-    }
-    if (cation === "Zn2+") {
-      if (isExcess) {
-        return {
-          liquidColor: "rgba(255,255,255,0.1)",
-          liquidOpacity: 0.15,
-          hasEffervescence: false,
-          sensoryDescription:
-            "White precipitate dissolves readily in excess NaOH, forming a clear transparent solution.",
-        };
-      }
-      return {
-        liquidColor: "#ffffff",
-        liquidOpacity: 0.3,
-        precipitateColor: "#ffffff",
-        precipitateType: "gelatinous",
-        hasEffervescence: false,
-        sensoryDescription:
-          "White gelatinous precipitate separates out.",
-      };
-    }
-    if (cation === "Pb2+") {
-      if (isExcess) {
-        return {
-          liquidColor: "rgba(255,255,255,0.1)",
-          liquidOpacity: 0.15,
-          hasEffervescence: false,
-          sensoryDescription:
-            "Chalky white precipitate dissolves in excess sodium hydroxide to form a clear solution.",
-        };
-      }
-      return {
-        liquidColor: "#ffffff",
-        liquidOpacity: 0.3,
-        precipitateColor: "#ffffff",
-        precipitateType: "heavy",
-        hasEffervescence: false,
-        sensoryDescription: "White precipitate formed.",
-      };
-    }
-    if (cation === "Ni2+") {
-      return {
-        liquidColor: "#10b981",
-        liquidOpacity: 0.4,
-        precipitateColor: "#059669",
-        precipitateType: "flocculent",
-        hasEffervescence: false,
-        sensoryDescription:
-          "Apple-green precipitate formed, insoluble in excess sodium hydroxide.",
-      };
-    }
-    return {
-      liquidColor: hasWater ? salt.solutionColor : "rgba(255,255,255,0.1)",
-      liquidOpacity: 0.2,
-      hasEffervescence: false,
-      sensoryDescription: "No precipitate or distinct reaction observed.",
-    };
-  }
-
-  if (reagentId === "nh4oh") {
-    const isExcess = dropCount >= 6;
-
-    if (cation === "Cu2+") {
-      if (isExcess) {
-        return {
-          liquidColor: "#1d4ed8",
-          liquidOpacity: 0.85,
-          hasEffervescence: false,
-          sensoryDescription:
-            "Light blue precipitate dissolves completely in excess ammonium hydroxide, yielding a brilliant, intense deep azure-blue (inky-blue) solution.",
-        };
-      }
-      return {
-        liquidColor: "#60a5fa",
-        liquidOpacity: 0.5,
-        precipitateColor: "#38bdf8",
-        precipitateType: "gelatinous",
-        hasEffervescence: false,
-        sensoryDescription:
-          "Pale greenish-blue precipitate forms with few drops.",
-      };
-    }
-    if (cation === "Fe3+") {
-      return {
-        liquidColor: "#78350f",
-        liquidOpacity: 0.6,
-        precipitateColor: "#9a3412",
-        precipitateType: "flocculent",
-        hasEffervescence: false,
-        sensoryDescription:
-          "Reddish-brown precipitate formed, insoluble even in excess ammonium hydroxide.",
-      };
-    }
-    if (cation === "Al3+") {
-      return {
-        liquidColor: "#ffffff",
-        liquidOpacity: 0.4,
-        precipitateColor: "#ffffff",
-        precipitateType: "gelatinous",
-        hasEffervescence: false,
-        sensoryDescription:
-          "Bulky gelatinous white precipitate, completely insoluble in excess ammonium hydroxide.",
-      };
-    }
-    if (cation === "Zn2+") {
-      if (isExcess) {
-        return {
-          liquidColor: "rgba(255,255,255,0.1)",
-          liquidOpacity: 0.15,
-          hasEffervescence: false,
-          sensoryDescription:
-            "White precipitate dissolves in excess ammonium hydroxide to form a clear colorless solution.",
-        };
-      }
-      return {
-        liquidColor: "#ffffff",
-        liquidOpacity: 0.3,
-        precipitateColor: "#ffffff",
-        precipitateType: "gelatinous",
-        hasEffervescence: false,
-        sensoryDescription: "White gelatinous precipitate formed.",
-      };
-    }
-    if (cation === "Ni2+") {
-      if (isExcess) {
-        return {
-          liquidColor: "#0284c7",
-          liquidOpacity: 0.7,
-          hasEffervescence: false,
-          sensoryDescription:
-            "Green precipitate dissolves in excess ammonium hydroxide, producing a deep lavender-blue / violet-blue solution.",
-        };
-      }
-      return {
-        liquidColor: "#34d399",
-        liquidOpacity: 0.4,
-        precipitateColor: "#059669",
-        precipitateType: "flocculent",
-        hasEffervescence: false,
-        sensoryDescription: "Pale green precipitate forms on initial addition.",
-      };
-    }
-    return {
-      liquidColor: hasWater ? salt.solutionColor : "rgba(255,255,255,0.1)",
-      liquidOpacity: 0.2,
-      hasEffervescence: false,
-      sensoryDescription: "No precipitate formed.",
-    };
-  }
-
-  if (reagentId === "bacl2") {
-    if (anion === "SO4_2-") {
-      return {
-        liquidColor: "#ffffff",
-        liquidOpacity: 0.3,
-        precipitateColor: "#ffffff",
-        precipitateType: "heavy",
-        hasEffervescence: false,
-        sensoryDescription:
-          "Heavy, dense, milky-white precipitate formed immediately. Insoluble in dilute HCl or dilute HNO3 even on boiling.",
-      };
-    }
-    if (anion === "CO3_2-") {
-      return {
-        liquidColor: "#ffffff",
-        liquidOpacity: 0.3,
-        precipitateColor: "#ffffff",
-        precipitateType: "curdy",
-        hasEffervescence: false,
-        sensoryDescription:
-          "White precipitate forms, which dissolves with effervescence upon adding dilute HCl.",
-      };
-    }
-    return {
-      liquidColor: hasWater ? salt.solutionColor : "rgba(255,255,255,0.1)",
-      liquidOpacity: 0.2,
-      hasEffervescence: false,
-      sensoryDescription: "No precipitate formed; solution remains clear.",
-    };
-  }
-
-  if (reagentId === "agno3") {
-    if (anion === "Cl-") {
-      return {
-        liquidColor: "#ffffff",
-        liquidOpacity: 0.3,
-        precipitateColor: "#f8fafc",
-        precipitateType: "curdy",
-        hasEffervescence: false,
-        sensoryDescription:
-          "Curdy white precipitate forms instantly. Insoluble in dilute HNO₃, but readily and completely dissolves in ammonium hydroxide.",
-      };
-    }
-    if (anion === "I-") {
-      return {
-        liquidColor: "#fef08a",
-        liquidOpacity: 0.4,
-        precipitateColor: "#facc15",
-        precipitateType: "curdy",
-        hasEffervescence: false,
-        sensoryDescription:
-          "Bright canary-yellow curdy precipitate formed. Completely insoluble in both dilute HNO₃ and ammonium hydroxide.",
+          "Colourless gas with a pungent, suffocating odor evolves with effervescence. Dense white fumes form when a glass rod moistened with NH₄OH is held near the mouth of the tube.",
       };
     }
     if (anion === "Br-") {
       return {
-        liquidColor: "#fef9c3",
-        liquidOpacity: 0.35,
-        precipitateColor: "#fef08a",
-        precipitateType: "curdy",
+        liquidColor: "rgba(180, 83, 9, 0.35)",
+        liquidOpacity: 0.4,
+        hasEffervescence: true,
+        bubbleRate: 6,
+        sensoryDescription:
+          "Copious reddish-brown pungent gas with choking odor evolves with effervescence (evolves readily in the cold, and intensifies vigorously upon heating).",
+      };
+    }
+    if (anion === "NO3-") {
+      if ((allReagents["cu_turnings"] ?? 0) > 0 || hasHeated) {
+        return {
+          liquidColor: "#0284c7",
+          liquidOpacity: 0.7,
+          hasEffervescence: true,
+          bubbleRate: 8,
+          sensoryDescription:
+            "Dense reddish-brown fumes evolve vigorously, while the liquid in the tube turns a vibrant bright bluish-green.",
+        };
+      }
+      return {
+        liquidColor: "rgba(255, 255, 255, 0.08)",
+        liquidOpacity: 0.2,
         hasEffervescence: false,
         sensoryDescription:
-          "Pale yellow (cream-colored) precipitate formed, sparingly soluble in ammonium hydroxide.",
+          "No reaction or gas evolution with concentrated H₂SO₄ alone in cold or on gentle warming.",
       };
     }
     if (anion === "CO3_2-") {
       return {
+        liquidColor: "rgba(255, 255, 255, 0.08)",
+        liquidOpacity: 0.2,
+        hasEffervescence: true,
+        bubbleRate: 7,
+        sensoryDescription: "Brisk effervescence of a colourless, odourless gas.",
+      };
+    }
+    return {
+      liquidColor: "rgba(255, 255, 255, 0.08)",
+      liquidOpacity: 0.2,
+      hasEffervescence: false,
+      sensoryDescription:
+        "No pungent, colored, or acidic fumes evolved on heating with concentrated H₂SO₄.",
+    };
+  }
+
+  // 5. SODIUM HYDROXIDE (naoh)
+  if (reagentId === "naoh") {
+    // Group 0 Test (NaOH + Heat on solid/solution)
+    if (hasHeated) {
+      if (cation === "NH4+") {
+        return {
+          liquidColor: "rgba(255, 255, 255, 0.08)",
+          liquidOpacity: 0.2,
+          hasEffervescence: true,
+          bubbleRate: 5,
+          sensoryDescription:
+            "A colourless gas with a sharp, pungent choking ammoniacal smell evolves vigorously on heating. A glass rod dipped in conc. HCl held at the tube mouth produces dense white fumes. Moist red litmus paper held over the tube turns blue.",
+        };
+      }
+      return {
+        liquidColor: "rgba(255, 255, 255, 0.08)",
+        liquidOpacity: 0.2,
+        hasEffervescence: false,
+        sensoryDescription:
+          "No pungent gas evolved upon heating with NaOH; glass rod dipped in conc. HCl produces no white fumes; red litmus paper shows no color change.",
+      };
+    }
+
+    // Group III Confirmatory: Al³⁺ ppt + excess NaOH
+    if (cation === "Al3+") {
+      return {
+        liquidColor: "rgba(255, 255, 255, 0.08)",
+        liquidOpacity: 0.2,
+        hasEffervescence: false,
+        sensoryDescription:
+          "The white gelatinous precipitate dissolves completely upon adding excess NaOH, yielding a crystal-clear, colourless solution.",
+      };
+    }
+
+    // Group IV Confirmatory: Zn²⁺ ppt + NaOH
+    if (cation === "Zn2+") {
+      if (dropCount <= 2) {
+        return {
+          liquidColor: "#ffffff",
+          liquidOpacity: 0.3,
+          precipitateColor: "#ffffff",
+          precipitateType: "flocculent",
+          hasEffervescence: false,
+          sensoryDescription: "A white precipitate forms upon initial addition of NaOH.",
+        };
+      }
+      return {
+        liquidColor: "rgba(255, 255, 255, 0.08)",
+        liquidOpacity: 0.2,
+        hasEffervescence: false,
+        sensoryDescription:
+          "The white precipitate dissolves completely in excess NaOH to form a clear, colourless solution.",
+      };
+    }
+
+    return {
+      liquidColor: "rgba(255, 255, 255, 0.08)",
+      liquidOpacity: 0.2,
+      hasEffervescence: false,
+      sensoryDescription: "No visible precipitation observed.",
+    };
+  }
+
+  // 6. NESSLER'S REAGENT (nessler)
+  if (reagentId === "nessler") {
+    if (cation === "NH4+") {
+      return {
+        liquidColor: "#78350f",
+        liquidOpacity: 0.85,
+        precipitateColor: "#78350f",
+        precipitateType: "heavy",
+        hasEffervescence: false,
+        sensoryDescription:
+          "Immediate formation of a heavy, dense chocolate reddish-brown precipitate.",
+      };
+    }
+    return {
+      liquidColor: "rgba(254, 240, 138, 0.3)",
+      liquidOpacity: 0.3,
+      hasEffervescence: false,
+      sensoryDescription:
+        "No reddish-brown precipitate formed; solution remains clear pale yellowish.",
+    };
+  }
+
+  // 7. SOLID AMMONIUM CHLORIDE (nh4cl_solid)
+  if (reagentId === "nh4cl_solid") {
+    return {
+      liquidColor: "rgba(255, 255, 255, 0.08)",
+      liquidOpacity: 0.2,
+      hasEffervescence: false,
+      sensoryDescription:
+        "Solid NH₄Cl added and swirled to dissolve completely.",
+    };
+  }
+
+  // 8. AMMONIUM HYDROXIDE (nh4oh) - Group III Reagent
+  if (reagentId === "nh4oh") {
+    if (cation === "Al3+") {
+      return {
         liquidColor: "#ffffff",
         liquidOpacity: 0.3,
+        precipitateColor: "#ffffff",
+        precipitateType: "gelatinous",
+        hasEffervescence: false,
+        sensoryDescription:
+          "A voluminous, translucent white gelatinous precipitate forms.",
+      };
+    }
+    return {
+      liquidColor: "rgba(255, 255, 255, 0.08)",
+      liquidOpacity: 0.2,
+      hasEffervescence: false,
+      sensoryDescription:
+        "No precipitate formed with NH₄Cl and excess NH₄OH.",
+    };
+  }
+
+  // 9. HYDROGEN SULPHIDE WATER (h2s_water) - Group II / Group IV
+  if (reagentId === "h2s_water") {
+    // In ammoniacal medium (NH4Cl + NH4OH present) -> Group IV
+    if ((allReagents["nh4oh"] ?? 0) > 0 || (allReagents["nh4cl_solid"] ?? 0) > 0) {
+      if (cation === "Zn2+") {
+        return {
+          liquidColor: "#f1f5f9",
+          liquidOpacity: 0.35,
+          precipitateColor: "#f1f5f9",
+          precipitateType: "flocculent",
+          hasEffervescence: false,
+          sensoryDescription:
+            "A dull white / greyish-white precipitate forms.",
+        };
+      }
+      return {
+        liquidColor: "rgba(255, 255, 255, 0.08)",
+        liquidOpacity: 0.2,
+        hasEffervescence: false,
+        sensoryDescription:
+          "No precipitate formed on passing H₂S in ammoniacal medium.",
+      };
+    }
+
+    // In acidic medium -> Group II
+    return {
+      liquidColor: "rgba(255, 255, 255, 0.08)",
+      liquidOpacity: 0.2,
+      hasEffervescence: false,
+      sensoryDescription:
+        "No precipitate formed on passing H₂S in acidic medium.",
+    };
+  }
+
+  // 10. AMMONIUM CARBONATE (amm_carbonate) - Group V Reagent
+  if (reagentId === "amm_carbonate") {
+    if (cation === "Ba2+" || cation === "Sr2+" || cation === "Ca2+") {
+      return {
+        liquidColor: "#ffffff",
+        liquidOpacity: 0.45,
         precipitateColor: "#ffffff",
         precipitateType: "heavy",
         hasEffervescence: false,
         sensoryDescription:
-          "White precipitate formed, turning yellowish-brown on heating.",
+          "A dense, heavy white precipitate forms.",
       };
     }
     return {
-      liquidColor: hasWater ? salt.solutionColor : "rgba(255,255,255,0.1)",
+      liquidColor: "rgba(255, 255, 255, 0.08)",
       liquidOpacity: 0.2,
       hasEffervescence: false,
-      sensoryDescription: "No precipitate formed.",
+      sensoryDescription:
+        "No precipitate formed with ammonium carbonate in ammoniacal buffer.",
     };
   }
 
-  if (reagentId === "ki") {
-    if (cation === "Pb2+") {
+  // 11. DISODIUM HYDROGEN PHOSPHATE (na2hpo4) - Group VI Reagent
+  if (reagentId === "na2hpo4") {
+    if (cation === "Mg2+") {
+      if (isScratched) {
+        return {
+          liquidColor: "#ffffff",
+          liquidOpacity: 0.35,
+          precipitateColor: "#ffffff",
+          precipitateType: "crystalline",
+          hasEffervescence: false,
+          sensoryDescription:
+            "A fine white crystalline precipitate forms, adhering distinctly along the scratched inner walls of the test tube.",
+        };
+      }
       return {
-        liquidColor: "#facc15",
-        liquidOpacity: 0.6,
-        precipitateColor: "#eab308",
-        precipitateType: "crystalline",
-        hasEffervescence: false,
-        sensoryDescription: hasHeated
-          ? "Yellow precipitate dissolves in boiling water into a colorless solution; upon cooling under tap water, brilliant glistening golden spangles (golden spangle test) separate out."
-          : "Striking bright yellow precipitate formed immediately.",
-      };
-    }
-    if (cation === "Cu2+") {
-      return {
-        liquidColor: "#78350f",
-        liquidOpacity: 0.8,
-        precipitateColor: "#451a03",
-        precipitateType: "flocculent",
-        hasEffervescence: false,
-        sensoryDescription:
-          "Mixture turns dense brown-black with precipitate; addition of hypo turns it into a clean white precipitate.",
-      };
-    }
-    return {
-      liquidColor: hasWater ? salt.solutionColor : "rgba(255,255,255,0.1)",
-      liquidOpacity: 0.2,
-      hasEffervescence: false,
-      sensoryDescription: "No precipitate formed.",
-    };
-  }
-
-  if (reagentId === "k4fe_cn6") {
-    if (cation === "Fe3+") {
-      return {
-        liquidColor: "#1e3a8a",
-        liquidOpacity: 0.9,
-        precipitateColor: "#172554",
-        precipitateType: "flocculent",
-        hasEffervescence: false,
-        sensoryDescription:
-          "Intense, brilliant Prussian blue precipitate / coloration produced instantly.",
-      };
-    }
-    if (cation === "Cu2+") {
-      return {
-        liquidColor: "#451a03",
-        liquidOpacity: 0.8,
-        precipitateColor: "#78350f",
-        precipitateType: "flocculent",
-        hasEffervescence: false,
-        sensoryDescription:
-          "Characteristic dense chocolate-brown precipitate formed immediately.",
-      };
-    }
-    if (cation === "Zn2+") {
-      return {
-        liquidColor: "#f1f5f9",
-        liquidOpacity: 0.4,
-        precipitateColor: "#cbd5e1",
-        precipitateType: "gelatinous",
-        hasEffervescence: false,
-        sensoryDescription:
-          "Bluish-white gelatinous precipitate formed.",
-      };
-    }
-    return {
-      liquidColor: hasWater ? salt.solutionColor : "rgba(255,255,255,0.1)",
-      liquidOpacity: 0.2,
-      hasEffervescence: false,
-      sensoryDescription: "No characteristic precipitate or color change.",
-    };
-  }
-
-  if (reagentId === "limewater") {
-    if (anion === "CO3_2-") {
-      return {
-        liquidColor: "#ffffff",
-        liquidOpacity: 0.6,
-        precipitateColor: "#ffffff",
-        precipitateType: "curdy",
-        hasEffervescence: false,
-        sensoryDescription:
-          "Clear solution turns distinctly turbid and milky white. If gas is passed in excess, the milkiness dissolves and the liquid turns clear.",
-      };
-    }
-    return {
-      liquidColor: "rgba(255,255,255,0.1)",
-      liquidOpacity: 0.15,
-      hasEffervescence: false,
-      sensoryDescription: "Solution remains clear and transparent.",
-    };
-  }
-
-  if (reagentId === "feso4_brownring") {
-    if (anion === "NO3-") {
-      return {
-        liquidColor: "#84cc16",
-        liquidOpacity: 0.3,
-        hasBrownRing: true,
-        hasEffervescence: false,
-        sensoryDescription:
-          "Upon slowly trickling conc. H₂SO₄ down the tilted side of the test tube, a distinct, sharply defined dark brown ring forms at the junction of the two liquid layers.",
-      };
-    }
-    return {
-      liquidColor: "#bbf7d0",
-      liquidOpacity: 0.2,
-      hasEffervescence: false,
-      sensoryDescription: "Pale greenish mixture; no dark ring formed at the liquid junction.",
-    };
-  }
-
-  if (reagentId === "lead_acetate_paper") {
-    if (anion === "S_2-") {
-      return {
-        liquidColor: hasWater ? salt.solutionColor : "rgba(255,255,255,0.1)",
+        liquidColor: "rgba(255, 255, 255, 0.08)",
         liquidOpacity: 0.2,
         hasEffervescence: false,
         sensoryDescription:
-          "Moist lead acetate paper held in the escaping gas turns silvery-black with a metallic sheen.",
+          "Solution remains clear; scratching the inner glass walls with a glass rod is needed to induce crystallization.",
       };
     }
     return {
-      liquidColor: hasWater ? salt.solutionColor : "rgba(255,255,255,0.1)",
+      liquidColor: "rgba(255, 255, 255, 0.08)",
       liquidOpacity: 0.2,
       hasEffervescence: false,
-      sensoryDescription: "Paper strip remains white with no discoloration.",
+      sensoryDescription:
+        "No precipitate formed with disodium hydrogen phosphate even after scratching.",
     };
   }
 
+  // 12. POTASSIUM CHROMATE (k2cro4) - Group V Confirmatory
+  if (reagentId === "k2cro4") {
+    if (cation === "Ba2+") {
+      return {
+        liquidColor: "#facc15",
+        liquidOpacity: 0.8,
+        precipitateColor: "#facc15",
+        precipitateType: "heavy",
+        hasEffervescence: false,
+        sensoryDescription:
+          "Immediate formation of a bright canary-yellow precipitate.",
+      };
+    }
+    if (cation === "Sr2+" || cation === "Ca2+") {
+      return {
+        liquidColor: "rgba(250, 204, 21, 0.4)",
+        liquidOpacity: 0.4,
+        hasEffervescence: false,
+        sensoryDescription:
+          "No yellow precipitate formed; solution remains clear orange-yellow.",
+      };
+    }
+    return {
+      liquidColor: "rgba(250, 204, 21, 0.3)",
+      liquidOpacity: 0.3,
+      hasEffervescence: false,
+      sensoryDescription: "No precipitate formed.",
+    };
+  }
+
+  // 13. AMMONIUM SULPHATE (amm_sulphate) - Group V Confirmatory
+  if (reagentId === "amm_sulphate") {
+    if (cation === "Sr2+") {
+      return {
+        liquidColor: "#ffffff",
+        liquidOpacity: 0.35,
+        precipitateColor: "#ffffff",
+        precipitateType: "crystalline",
+        hasEffervescence: false,
+        sensoryDescription:
+          "A white precipitate forms upon boiling and scratching the inner walls of the tube with a glass rod.",
+      };
+    }
+    if (cation === "Ca2+") {
+      return {
+        liquidColor: "rgba(255, 255, 255, 0.08)",
+        liquidOpacity: 0.2,
+        hasEffervescence: false,
+        sensoryDescription:
+          "No white precipitate formed even after boiling and scratching the inner tube walls.",
+      };
+    }
+    return {
+      liquidColor: "rgba(255, 255, 255, 0.08)",
+      liquidOpacity: 0.2,
+      hasEffervescence: false,
+      sensoryDescription: "No precipitate formed.",
+    };
+  }
+
+  // 14. AMMONIUM OXALATE (amm_oxalate) - Group V Confirmatory
   if (reagentId === "amm_oxalate") {
     if (cation === "Ca2+") {
       return {
         liquidColor: "#ffffff",
-        liquidOpacity: 0.4,
+        liquidOpacity: 0.45,
         precipitateColor: "#ffffff",
         precipitateType: "heavy",
         hasEffervescence: false,
         sensoryDescription:
-          "White crystalline precipitate forms readily, insoluble in dilute acetic acid but soluble in dilute mineral acids.",
+          "Immediate formation of a dense, heavy white precipitate.",
       };
     }
     return {
-      liquidColor: hasWater ? salt.solutionColor : "rgba(255,255,255,0.1)",
+      liquidColor: "rgba(255, 255, 255, 0.08)",
       liquidOpacity: 0.2,
       hasEffervescence: false,
       sensoryDescription: "No precipitate formed.",
     };
   }
 
-  if (reagentId === "dmg") {
-    if (cation === "Ni2+") {
+  // 15. POTASSIUM FERROCYANIDE (k4fe_cn6) - Group IV Confirmatory
+  if (reagentId === "k4fe_cn6") {
+    if (cation === "Zn2+") {
       return {
-        liquidColor: "#e11d48",
-        liquidOpacity: 0.85,
-        precipitateColor: "#be123c",
-        precipitateType: "flocculent",
+        liquidColor: "#e2e8f0",
+        liquidOpacity: 0.45,
+        precipitateColor: "#e2e8f0",
+        precipitateType: "heavy",
         hasEffervescence: false,
         sensoryDescription:
-          "In presence of NH₄OH, a brilliant, voluminous rosy-red (scarlet red) precipitate forms immediately.",
+          "A distinct bluish-white (greyish-white) precipitate forms.",
       };
     }
     return {
-      liquidColor: hasWater ? salt.solutionColor : "rgba(255,255,255,0.1)",
+      liquidColor: "rgba(254, 240, 138, 0.2)",
       liquidOpacity: 0.2,
       hasEffervescence: false,
-      sensoryDescription: "No rosy precipitate observed.",
+      sensoryDescription: "No bluish-white precipitate formed.",
     };
   }
 
+  // 16. BLUE LITMUS LAKE TEST (litmus_lake) - Group III Confirmatory
+  if (reagentId === "litmus_lake") {
+    if (cation === "Al3+") {
+      return {
+        liquidColor: "rgba(59, 130, 246, 0.25)",
+        liquidOpacity: 0.4,
+        precipitateColor: "#1d4ed8",
+        precipitateType: "gelatinous",
+        hasEffervescence: false,
+        sensoryDescription:
+          "A distinct blue floating gelatinous mass (blue lake) forms in the colourless supernatant liquid.",
+      };
+    }
+    return {
+      liquidColor: "rgba(59, 130, 246, 0.2)",
+      liquidOpacity: 0.3,
+      hasEffervescence: false,
+      sensoryDescription: "No blue lake formation observed.",
+    };
+  }
+
+  // 17. SILVER NITRATE (agno3) - Cl⁻ / Br⁻
+  if (reagentId === "agno3") {
+    if (anion === "Cl-") {
+      return {
+        liquidColor: "#ffffff",
+        liquidOpacity: 0.4,
+        precipitateColor: "#ffffff",
+        precipitateType: "curdy",
+        hasEffervescence: false,
+        sensoryDescription:
+          "A curdy white precipitate forms immediately, which dissolves completely in excess NH₄OH to yield a clear solution.",
+      };
+    }
+    if (anion === "Br-") {
+      return {
+        liquidColor: "#fef08a",
+        liquidOpacity: 0.4,
+        precipitateColor: "#fef08a",
+        precipitateType: "curdy",
+        hasEffervescence: false,
+        sensoryDescription:
+          "A pale yellow precipitate forms, which is sparingly soluble in excess NH₄OH.",
+      };
+    }
+    return {
+      liquidColor: "rgba(255, 255, 255, 0.08)",
+      liquidOpacity: 0.2,
+      hasEffervescence: false,
+      sensoryDescription: "No precipitate formed with AgNO₃.",
+    };
+  }
+
+  // 18. CHROMYL CHLORIDE PACK (chromyl_reagents) - Confirmatory for Cl⁻
+  if (reagentId === "chromyl_reagents") {
+    if (anion === "Cl-") {
+      return {
+        liquidColor: "#ea580c",
+        liquidOpacity: 0.7,
+        hasEffervescence: true,
+        bubbleRate: 6,
+        sensoryDescription:
+          "Reddish-orange vapours evolve upon heating. Passing the gas into NaOH turns the solution bright yellow. On acidifying with dilute acetic acid and adding lead acetate, a bright canary-yellow precipitate forms.",
+      };
+    }
+    return {
+      liquidColor: "rgba(255, 255, 255, 0.08)",
+      liquidOpacity: 0.2,
+      hasEffervescence: false,
+      sensoryDescription:
+        "No reddish-orange vapours evolved upon heating with solid K₂Cr₂O₇ and conc. H₂SO₄.",
+    };
+  }
+
+  // 19. CHLORINE WATER + CCl₄ (cl2_water_ccl4) - Confirmatory for Br⁻
+  if (reagentId === "cl2_water_ccl4") {
+    if (anion === "Br-") {
+      return {
+        liquidColor: "rgba(217, 119, 6, 0.6)",
+        liquidOpacity: 0.75,
+        hasEffervescence: false,
+        sensoryDescription:
+          "On shaking vigorously with chlorine water and CCl₄, the lower organic layer separates into an intense, glowing orange-brown globule.",
+      };
+    }
+    return {
+      liquidColor: "rgba(255, 255, 255, 0.08)",
+      liquidOpacity: 0.2,
+      hasEffervescence: false,
+      sensoryDescription: "Organic layer remains colourless.",
+    };
+  }
+
+  // 20. FRESH FeSO₄ SOLUTION (feso4_brownring) - Brown Ring Test for NO3⁻
+  if (reagentId === "feso4_brownring") {
+    if (anion === "NO3-") {
+      return {
+        liquidColor: "#bbf7d0",
+        liquidOpacity: 0.3,
+        hasBrownRing: true,
+        hasEffervescence: false,
+        sensoryDescription:
+          "A sharp, distinct dark brown ring forms at the liquid-liquid junction between the two layers.",
+      };
+    }
+    return {
+      liquidColor: "#bbf7d0",
+      liquidOpacity: 0.25,
+      hasEffervescence: false,
+      sensoryDescription: "No brown ring formed at the liquid junction.",
+    };
+  }
+
+  // 21. BARIUM CHLORIDE (bacl2) - Confirmatory for SO4²⁻
+  if (reagentId === "bacl2") {
+    if (anion === "SO4_2-") {
+      return {
+        liquidColor: "#ffffff",
+        liquidOpacity: 0.5,
+        precipitateColor: "#ffffff",
+        precipitateType: "heavy",
+        hasEffervescence: false,
+        sensoryDescription:
+          "A dense, heavy white precipitate forms immediately. The precipitate is completely insoluble in excess dilute HCl and on boiling.",
+      };
+    }
+    return {
+      liquidColor: "rgba(255, 255, 255, 0.08)",
+      liquidOpacity: 0.2,
+      hasEffervescence: false,
+      sensoryDescription: "No white precipitate formed with BaCl₂.",
+    };
+  }
+
+  // 22. LEAD ACETATE SOLUTION (lead_acetate) - Confirmatory for SO4²⁻
+  if (reagentId === "lead_acetate") {
+    if (anion === "SO4_2-") {
+      return {
+        liquidColor: "#ffffff",
+        liquidOpacity: 0.45,
+        precipitateColor: "#ffffff",
+        precipitateType: "heavy",
+        hasEffervescence: false,
+        sensoryDescription:
+          "A dense white precipitate forms with lead acetate in dilute acetic acid, soluble in hot ammonium acetate.",
+      };
+    }
+    return {
+      liquidColor: "rgba(255, 255, 255, 0.08)",
+      liquidOpacity: 0.2,
+      hasEffervescence: false,
+      sensoryDescription: "No white precipitate formed.",
+    };
+  }
+
+  // 23. COPPER TURNINGS (cu_turnings)
+  if (reagentId === "cu_turnings") {
+    if (anion === "NO3-" && ((allReagents["conc_h2so4"] ?? 0) > 0 || hasHeated)) {
+      return {
+        liquidColor: "#0284c7",
+        liquidOpacity: 0.7,
+        hasEffervescence: true,
+        bubbleRate: 8,
+        sensoryDescription:
+          "Dense reddish-brown fumes evolve vigorously on heating, and the liquid turns a bright bluish-green.",
+      };
+    }
+    return {
+      liquidColor: "rgba(255, 255, 255, 0.08)",
+      liquidOpacity: 0.2,
+      hasEffervescence: false,
+      sensoryDescription:
+        "Copper turnings added to the tube.",
+    };
+  }
+
+  // 24. DILUTE ACETIC ACID (dil_ch3cooh)
+  if (reagentId === "dil_ch3cooh") {
+    return {
+      liquidColor: "rgba(255, 255, 255, 0.08)",
+      liquidOpacity: 0.2,
+      hasEffervescence: false,
+      sensoryDescription:
+        "Dilute acetic acid added to acidify the solution.",
+    };
+  }
+
+  // Default fallback
   return {
-    liquidColor: salt.solutionColor,
-    liquidOpacity: 0.3,
+    liquidColor: "rgba(255, 255, 255, 0.08)",
+    liquidOpacity: 0.2,
     hasEffervescence: false,
-    sensoryDescription:
-      salt.solubilityInWater === "very_soluble"
-        ? "Salt dissolves readily on shaking to produce a clear solution."
-        : "Salt does not dissolve readily; settles as undissolved particles at the bottom.",
+    sensoryDescription: "No visible chemical reaction observed.",
   };
 }
 

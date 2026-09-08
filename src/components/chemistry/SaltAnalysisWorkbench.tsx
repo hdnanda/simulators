@@ -18,18 +18,23 @@ import {
   Droplet,
   RotateCcw,
   Sparkles,
-  Waves,
   Eye,
   AlertCircle,
   Wind,
+  Layers,
+  Wand2,
 } from "lucide-react";
 
 interface TubeState {
   id: number;
   hasSalt: boolean;
-  hasWater: boolean;
+  solvent: "none" | "water" | "dil_hcl";
+  isDissolved: boolean;
   reagentsAdded: Record<SaltReagentId, number>; // reagentId -> drop count
   isHeating: boolean;
+  isScratched: boolean;
+  limeWaterStage: 0 | 1 | 2; // 0=none, 1=milky, 2=cleared
+  glassRodFumes?: "none" | "nh4cl_fumes";
   lastReagent?: SaltReagentId;
   reactionResult?: WetReactionResult;
 }
@@ -43,22 +48,60 @@ export default function SaltAnalysisWorkbench({
   sessionSeed,
   onResetSession,
 }: SaltAnalysisWorkbenchProps) {
-  // Select unknown salt based on seed (hidden from student)
+  // Select unknown salt based on seed (hidden from student, 11 school pool unknowns)
   const unknownSalt: SaltDefinition = useMemo(() => {
     const idx = Math.abs(sessionSeed) % SALT_DATABASE.length;
     return SALT_DATABASE[idx];
   }, [sessionSeed]);
 
-  // Active tubes in the rack
+  // Active tubes in the rack (4 tubes to allow keeping OS in Tube 1 and testing portions in 2, 3, 4)
   const [tubes, setTubes] = useState<TubeState[]>([
-    { id: 1, hasSalt: false, hasWater: false, reagentsAdded: {} as any, isHeating: false },
-    { id: 2, hasSalt: false, hasWater: false, reagentsAdded: {} as any, isHeating: false },
-    { id: 3, hasSalt: false, hasWater: false, reagentsAdded: {} as any, isHeating: false },
+    {
+      id: 1,
+      hasSalt: false,
+      solvent: "none",
+      isDissolved: false,
+      reagentsAdded: {} as any,
+      isHeating: false,
+      isScratched: false,
+      limeWaterStage: 0,
+    },
+    {
+      id: 2,
+      hasSalt: false,
+      solvent: "none",
+      isDissolved: false,
+      reagentsAdded: {} as any,
+      isHeating: false,
+      isScratched: false,
+      limeWaterStage: 0,
+    },
+    {
+      id: 3,
+      hasSalt: false,
+      solvent: "none",
+      isDissolved: false,
+      reagentsAdded: {} as any,
+      isHeating: false,
+      isScratched: false,
+      limeWaterStage: 0,
+    },
+    {
+      id: 4,
+      hasSalt: false,
+      solvent: "none",
+      isDissolved: false,
+      reagentsAdded: {} as any,
+      isHeating: false,
+      isScratched: false,
+      limeWaterStage: 0,
+    },
   ]);
   const [activeTubeId, setActiveTubeId] = useState<number>(1);
   const [showFlameTest, setShowFlameTest] = useState(false);
-  const [isPassingGasToLimeWater, setIsPassingGasToLimeWater] = useState(false);
-  const [limeWaterMilky, setLimeWaterMilky] = useState(false);
+  const [selectedCategory, setSelectedCategory] = useState<
+    "All" | "Solvents & Acids" | "Group Reagents" | "Confirmatory"
+  >("All");
 
   const activeTube = tubes.find((t) => t.id === activeTubeId) || tubes[0];
 
@@ -73,34 +116,66 @@ export default function SaltAnalysisWorkbench({
   const handleAddSalt = () => {
     updateActiveTube((tube) => {
       const next = { ...tube, hasSalt: true };
-      if (tube.lastReagent) {
+      if (tube.solvent !== "none" || tube.lastReagent) {
         next.reactionResult = calculateSaltReaction(
           unknownSalt,
-          tube.lastReagent,
-          tube.reagentsAdded[tube.lastReagent] || 1,
-          next.hasWater,
-          next.isHeating
+          tube.lastReagent || (tube.solvent === "water" ? "distilled_water" : "dil_hcl"),
+          tube.reagentsAdded[tube.lastReagent || "distilled_water"] || 1,
+          tube.solvent === "water",
+          tube.isHeating,
+          {
+            solvent: tube.solvent,
+            isScratched: tube.isScratched,
+            allReagents: tube.reagentsAdded,
+          }
         );
       }
       return next;
     });
   };
 
-  // Add distilled water to active tube
-  const handleAddWater = () => {
+  // Add solvent (Distilled Water or Dilute HCl)
+  const handleAddSolvent = (chosenSolvent: "water" | "dil_hcl") => {
     updateActiveTube((tube) => {
-      const next = { ...tube, hasWater: true };
-      if (tube.hasSalt) {
-        const lastReagent = tube.lastReagent || "distilled_water";
-        next.reactionResult = calculateSaltReaction(
-          unknownSalt,
-          lastReagent,
-          tube.reagentsAdded[lastReagent] || 1,
-          true,
-          tube.isHeating
-        );
-      }
-      return next;
+      const reagentKey: SaltReagentId = chosenSolvent === "water" ? "distilled_water" : "dil_hcl";
+      const nextReagents = {
+        ...tube.reagentsAdded,
+        [reagentKey]: (tube.reagentsAdded[reagentKey] || 0) + 1,
+      };
+
+      const willDissolve =
+        chosenSolvent === "dil_hcl" || unknownSalt.solubilityInWater === "very_soluble";
+
+      const result = tube.hasSalt
+        ? calculateSaltReaction(
+            unknownSalt,
+            reagentKey,
+            1,
+            chosenSolvent === "water",
+            tube.isHeating,
+            {
+              solvent: chosenSolvent,
+              isScratched: tube.isScratched,
+              allReagents: nextReagents,
+            }
+          )
+        : {
+            liquidColor: chosenSolvent === "water" ? "rgba(224, 242, 254, 0.2)" : "rgba(255, 255, 255, 0.08)",
+            liquidOpacity: 0.25,
+            hasEffervescence: false,
+            sensoryDescription: `${
+              chosenSolvent === "water" ? "Distilled water" : "Dilute HCl"
+            } added to empty tube. Add salt pinch to observe solubility and reaction.`,
+          };
+
+      return {
+        ...tube,
+        solvent: chosenSolvent,
+        isDissolved: willDissolve,
+        reagentsAdded: nextReagents,
+        lastReagent: reagentKey,
+        reactionResult: result,
+      };
     });
   };
 
@@ -116,15 +191,20 @@ export default function SaltAnalysisWorkbench({
             unknownSalt,
             reagentId,
             nextCount,
-            tube.hasWater,
-            tube.isHeating
+            tube.solvent === "water",
+            tube.isHeating,
+            {
+              solvent: tube.solvent,
+              isScratched: tube.isScratched,
+              allReagents: nextReagents,
+            }
           )
         : {
-            liquidColor: "rgba(255,255,255,0.1)",
+            liquidColor: "rgba(255, 255, 255, 0.1)",
             liquidOpacity: 0.2,
             hasEffervescence: false,
             sensoryDescription:
-              "Reagent added to empty tube. (Add sample salt to observe chemical reaction).",
+              "Reagent added to empty tube. (Add unknown salt pinch to observe chemical reaction).",
           };
 
       return {
@@ -143,12 +223,12 @@ export default function SaltAnalysisWorkbench({
       let nextResult = tube.reactionResult;
 
       if (tube.hasSalt) {
-        if (!tube.hasWater && Object.keys(tube.reagentsAdded).length === 0) {
+        if (tube.solvent === "none" && Object.keys(tube.reagentsAdded).length === 0) {
           // Dry heating test!
           nextResult = {
             liquidColor: "transparent",
             liquidOpacity: 0,
-            hasEffervescence: !!unknownSalt.dryHeating.gasColor,
+            hasEffervescence: !!unknownSalt.dryHeating.sublimation || !!unknownSalt.dryHeating.gasColor,
             sensoryDescription: unknownSalt.dryHeating.sensoryDescription,
           };
         } else if (tube.lastReagent) {
@@ -156,8 +236,13 @@ export default function SaltAnalysisWorkbench({
             unknownSalt,
             tube.lastReagent,
             tube.reagentsAdded[tube.lastReagent] || 1,
-            tube.hasWater,
-            nextHeating
+            tube.solvent === "water",
+            nextHeating,
+            {
+              solvent: tube.solvent,
+              isScratched: tube.isScratched,
+              allReagents: tube.reagentsAdded,
+            }
           );
         }
       }
@@ -170,17 +255,124 @@ export default function SaltAnalysisWorkbench({
     });
   };
 
-  // Pass evolved gas to lime water
+  // Scratch tube inner walls with glass rod (crucial for SrSO4 and Mg(NH4)PO4)
+  const handleScratchWalls = () => {
+    updateActiveTube((tube) => {
+      const nextResult = tube.hasSalt && tube.lastReagent
+        ? calculateSaltReaction(
+            unknownSalt,
+            tube.lastReagent,
+            tube.reagentsAdded[tube.lastReagent] || 1,
+            tube.solvent === "water",
+            tube.isHeating,
+            {
+              solvent: tube.solvent,
+              isScratched: true,
+              allReagents: tube.reagentsAdded,
+            }
+          )
+        : tube.reactionResult;
+
+      return {
+        ...tube,
+        isScratched: true,
+        reactionResult: nextResult,
+      };
+    });
+  };
+
+  // Pass evolved gas to lime water (supports initial milky + excess CO2 clear)
   const handlePassGasLimeWater = () => {
-    setIsPassingGasToLimeWater(true);
-    setTimeout(() => {
+    updateActiveTube((tube) => {
+      const currentStage = tube.limeWaterStage;
+      const nextStage: 0 | 1 | 2 = currentStage === 0 ? 1 : currentStage === 1 ? 2 : 1;
+
+      let description = "";
       if (unknownSalt.anion === "CO3_2-") {
-        setLimeWaterMilky(true);
+        if (nextStage === 1) {
+          description =
+            "Gas passed through delivery tube into fresh lime water: Clear lime water turns visibly milky and cloudy-turbid due to formation of a white precipitate.";
+        } else {
+          description =
+            "Continuing to bubble gas through the delivery tube in excess: The milky turbidity completely dissolves, leaving a crystal-clear, transparent colourless solution.";
+        }
       } else {
-        setLimeWaterMilky(false);
+        description =
+          "Passing escaping gas into fresh lime water: Lime water remains completely clear with no turbidity or milkiness.";
       }
-      setIsPassingGasToLimeWater(false);
-    }, 1200);
+
+      return {
+        ...tube,
+        limeWaterStage: nextStage,
+        reactionResult: {
+          ...(tube.reactionResult || {
+            liquidColor: "rgba(255, 255, 255, 0.08)",
+            liquidOpacity: 0.2,
+            hasEffervescence: false,
+          }),
+          sensoryDescription: description,
+        },
+      };
+    });
+  };
+
+  // Glass rod dipped in conc. HCl held near mouth (Group 0 test)
+  const handleTestConcHclGlassRod = () => {
+    updateActiveTube((tube) => {
+      const isHeatingWithNaoh =
+        (tube.isHeating && tube.reagentsAdded["naoh"] > 0) ||
+        tube.lastReagent === "naoh";
+
+      let description = "";
+      if (isHeatingWithNaoh && unknownSalt.cation === "NH4+") {
+        description =
+          "Dense, billowing white fumes form copiously around the glass rod dipped in conc. HCl at the mouth of the tube. Moist red litmus paper turns blue.";
+      } else {
+        description =
+          "Holding glass rod dipped in conc. HCl near the mouth: No dense white fumes produced.";
+      }
+
+      return {
+        ...tube,
+        glassRodFumes: isHeatingWithNaoh && unknownSalt.cation === "NH4+" ? "nh4cl_fumes" : undefined,
+        reactionResult: {
+          ...(tube.reactionResult || {
+            liquidColor: "rgba(255, 255, 255, 0.08)",
+            liquidOpacity: 0.2,
+            hasEffervescence: false,
+          }),
+          sensoryDescription: description,
+        },
+      };
+    });
+  };
+
+  // Glass rod dipped in NH4OH held near mouth (Cl- test with conc H2SO4)
+  const handleTestNh4ohGlassRod = () => {
+    updateActiveTube((tube) => {
+      const hasConcH2so4 = tube.reagentsAdded["conc_h2so4"] > 0 || tube.lastReagent === "conc_h2so4";
+
+      let description = "";
+      if (hasConcH2so4 && unknownSalt.anion === "Cl-") {
+        description =
+          "Dense, thick white fumes form vigorously around the glass rod moistened with NH₄OH at the mouth of the tube.";
+      } else {
+        description =
+          "Holding glass rod dipped in NH₄OH near the mouth: No white fumes produced.";
+      }
+
+      return {
+        ...tube,
+        reactionResult: {
+          ...(tube.reactionResult || {
+            liquidColor: "rgba(255, 255, 255, 0.08)",
+            liquidOpacity: 0.2,
+            hasEffervescence: false,
+          }),
+          sensoryDescription: description,
+        },
+      };
+    });
   };
 
   // Discard / clean active tube
@@ -188,9 +380,13 @@ export default function SaltAnalysisWorkbench({
     updateActiveTube((tube) => ({
       id: tube.id,
       hasSalt: false,
-      hasWater: false,
+      solvent: "none",
+      isDissolved: false,
       reagentsAdded: {} as any,
       isHeating: false,
+      isScratched: false,
+      limeWaterStage: 0,
+      glassRodFumes: undefined,
       lastReagent: undefined,
       reactionResult: undefined,
     }));
@@ -199,9 +395,15 @@ export default function SaltAnalysisWorkbench({
   // Calculate visual fill volume of active tube
   const totalDrops = Object.values(activeTube.reagentsAdded).reduce((a, b) => a + b, 0);
   const fillPercentage =
-    (activeTube.hasWater ? 30 : 0) +
-    Math.min(totalDrops * 6, 50) +
-    (activeTube.hasSalt ? 5 : 0);
+    (activeTube.solvent !== "none" ? 30 : 0) +
+    Math.min(totalDrops * 5, 50) +
+    (activeTube.hasSalt && !activeTube.isDissolved ? 8 : activeTube.hasSalt ? 3 : 0);
+
+  // Filtered reagents for shelf
+  const filteredReagents = useMemo(() => {
+    if (selectedCategory === "All") return SALT_REAGENTS;
+    return SALT_REAGENTS.filter((r) => r.category === selectedCategory);
+  }, [selectedCategory]);
 
   return (
     <div className="space-y-6">
@@ -215,11 +417,11 @@ export default function SaltAnalysisWorkbench({
             <h2 className="text-sm font-mono font-bold text-white uppercase tracking-wider flex items-center gap-2">
               <span>Section 1: Salt Analysis Workbench</span>
               <span className="text-[10px] px-2 py-0.5 rounded bg-zinc-800 text-amber-400 border border-zinc-700">
-                INORGANIC QUALITATIVE
+                EXAM CONDITIONS
               </span>
             </h2>
             <p className="text-[11px] font-mono text-zinc-400">
-              Identify 1 Cation and 1 Anion through systematic preliminary, wet, and confirmatory tests
+              Identify 1 Cation and 1 Anion from your school's calibrated pool. No ion labels — observe real physical reactions.
             </p>
           </div>
         </div>
@@ -228,7 +430,7 @@ export default function SaltAnalysisWorkbench({
           type="button"
           onClick={onResetSession}
           className="px-3 py-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-200 text-xs font-mono rounded-xl border border-zinc-700 flex items-center gap-2 transition active:scale-95"
-          title="Silently assigns a new random unknown salt"
+          title="Silently assigns a new random unknown salt from the 11 unknowns pool"
         >
           <RotateCcw className="w-3.5 h-3.5 text-amber-400" />
           <span>Reset Unknown Salt (Silent)</span>
@@ -249,10 +451,10 @@ export default function SaltAnalysisWorkbench({
             <div className="flex items-center justify-between mb-3 border-b border-zinc-800/80 pb-2">
               <span className="text-xs font-mono font-bold text-zinc-200 uppercase tracking-wider flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-amber-400" />
-                <span>Salt Sample & Preliminary Station</span>
+                <span>Salt Sample & Physical Characteristics</span>
               </span>
               <span className="text-[10px] font-mono text-zinc-400 bg-zinc-900 px-2 py-0.5 rounded border border-zinc-800">
-                Unknown Salt Bottle #S-{(sessionSeed % 89) + 11}
+                Unknown Salt Specimen #{(sessionSeed % 89) + 11}
               </span>
             </div>
 
@@ -284,9 +486,15 @@ export default function SaltAnalysisWorkbench({
 
               {/* Physical Observation & Flame Test Trigger */}
               <div className="flex-1 space-y-2 w-full">
-                <div className="p-2.5 bg-zinc-900/90 border border-zinc-800 rounded-lg text-xs font-mono text-zinc-300">
-                  <span className="text-amber-400 font-semibold">Dry Observation: </span>
-                  <span>{unknownSalt.appearance.description}</span>
+                <div className="p-2.5 bg-zinc-900/90 border border-zinc-800 rounded-lg text-xs font-mono text-zinc-300 space-y-1">
+                  <div>
+                    <span className="text-amber-400 font-semibold">Appearance: </span>
+                    <span>{unknownSalt.appearance.description}</span>
+                  </div>
+                  <div>
+                    <span className="text-amber-400 font-semibold">Odour: </span>
+                    <span>{unknownSalt.appearance.odour}</span>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
@@ -305,7 +513,7 @@ export default function SaltAnalysisWorkbench({
                     className="py-2 px-3 bg-amber-500 hover:bg-amber-400 active:scale-95 text-black text-xs font-mono font-bold rounded-lg transition flex items-center justify-center gap-1.5 shadow-md"
                   >
                     <Sparkles className="w-3.5 h-3.5" />
-                    <span>Add Pinch to Tube {activeTubeId}</span>
+                    <span>Add Salt Pinch to Tube {activeTubeId}</span>
                   </button>
                 </div>
               </div>
@@ -315,22 +523,25 @@ export default function SaltAnalysisWorkbench({
           {/* Active Test Tube Workstation */}
           <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-4 shadow-xl space-y-4">
             <div className="flex items-center justify-between border-b border-zinc-800/80 pb-2">
-              <span className="text-xs font-mono font-bold text-zinc-200 uppercase tracking-wider">
-                Test Tube Rack (Select Active Tube)
+              <span className="text-xs font-mono font-bold text-zinc-200 uppercase tracking-wider flex items-center gap-2">
+                <Layers className="w-4 h-4 text-amber-400" />
+                <span>Test Tube Rack (4 Stand Tubes)</span>
               </span>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
                 {tubes.map((t) => (
                   <button
                     key={t.id}
                     type="button"
                     onClick={() => setActiveTubeId(t.id)}
-                    className={`px-2.5 py-1 text-xs font-mono rounded-md border transition ${
+                    className={`px-3 py-1 text-xs font-mono rounded-lg border transition flex items-center gap-1.5 ${
                       activeTubeId === t.id
                         ? "bg-amber-500 text-black font-bold border-amber-400 shadow-sm"
                         : "bg-zinc-900 text-zinc-400 border-zinc-800 hover:bg-zinc-800"
                     }`}
                   >
-                    Tube {t.id} {t.hasSalt ? "•" : ""}
+                    <span>Tube {t.id}</span>
+                    {t.hasSalt && <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />}
+                    {t.isDissolved && <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" title="OS Prepared" />}
                   </button>
                 ))}
               </div>
@@ -344,7 +555,9 @@ export default function SaltAnalysisWorkbench({
                   fillPercentage={fillPercentage}
                   liquidColor={
                     activeTube.reactionResult?.liquidColor ||
-                    (activeTube.hasWater ? unknownSalt.solutionColor : "transparent")
+                    (activeTube.solvent === "water" && activeTube.isDissolved
+                      ? unknownSalt.solutionColor
+                      : "transparent")
                   }
                   liquidOpacity={activeTube.reactionResult?.liquidOpacity || 0.3}
                   precipitateColor={activeTube.reactionResult?.precipitateColor}
@@ -353,32 +566,54 @@ export default function SaltAnalysisWorkbench({
                   bubbleRate={activeTube.reactionResult?.bubbleRate || 5}
                   hasBrownRing={activeTube.reactionResult?.hasBrownRing}
                   isHeating={activeTube.isHeating}
-                  hasDrySolid={activeTube.hasSalt && !activeTube.hasWater}
+                  hasDrySolid={activeTube.hasSalt && !activeTube.isDissolved}
                   drySolidColor={unknownSalt.appearance.color}
-                  tubeLabel={`Tube ${activeTubeId} (Active)`}
+                  tubeLabel={`Tube ${activeTubeId} ${activeTube.isDissolved ? "(O.S.)" : ""}`}
                   isSelected={true}
                 />
               </div>
 
               {/* Workstation Actions on Active Tube */}
-              <div className="flex-1 space-y-2.5 w-full max-w-xs">
-                <div className="text-[11px] font-mono text-zinc-400 uppercase font-bold">
-                  Tube Operations
+              <div className="flex-1 space-y-2 w-full max-w-sm">
+                <div className="text-[11px] font-mono text-zinc-400 uppercase font-bold flex items-center justify-between">
+                  <span>Solvent & Tube Operations</span>
+                  {activeTube.isDissolved && (
+                    <span className="text-[9px] px-1.5 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-800">
+                      O.S. READY
+                    </span>
+                  )}
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleAddWater}
-                  disabled={activeTube.hasWater}
-                  className="w-full py-2 px-3 bg-zinc-900 hover:bg-zinc-800 disabled:opacity-40 disabled:pointer-events-none text-zinc-200 text-xs font-mono rounded-lg border border-zinc-700 flex items-center justify-between transition"
-                >
-                  <span className="flex items-center gap-2">
-                    <Droplet className="w-3.5 h-3.5 text-cyan-400" />
-                    <span>Add Distilled Water (~3 mL)</span>
-                  </span>
-                  <span className="text-[10px] text-zinc-400">{activeTube.hasWater ? "Added" : "Empty"}</span>
-                </button>
+                {/* Solvent Addition Buttons */}
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleAddSolvent("water")}
+                    disabled={activeTube.solvent !== "none"}
+                    className="py-1.5 px-2.5 bg-zinc-900 hover:bg-zinc-800 disabled:opacity-40 disabled:pointer-events-none text-zinc-200 text-xs font-mono rounded-lg border border-zinc-700 flex items-center justify-between transition"
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <Droplet className="w-3.5 h-3.5 text-cyan-400" />
+                      <span>Distilled Water</span>
+                    </span>
+                    <span className="text-[9px] text-zinc-400">~3 mL</span>
+                  </button>
 
+                  <button
+                    type="button"
+                    onClick={() => handleAddSolvent("dil_hcl")}
+                    disabled={activeTube.solvent !== "none"}
+                    className="py-1.5 px-2.5 bg-zinc-900 hover:bg-zinc-800 disabled:opacity-40 disabled:pointer-events-none text-zinc-200 text-xs font-mono rounded-lg border border-zinc-700 flex items-center justify-between transition"
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <Droplet className="w-3.5 h-3.5 text-rose-400" />
+                      <span>Dilute HCl</span>
+                    </span>
+                    <span className="text-[9px] text-zinc-400">~3 mL</span>
+                  </button>
+                </div>
+
+                {/* Heat over Bunsen Burner */}
                 <button
                   type="button"
                   onClick={handleToggleHeating}
@@ -390,46 +625,98 @@ export default function SaltAnalysisWorkbench({
                 >
                   <span className="flex items-center gap-2">
                     <Flame className="w-3.5 h-3.5 text-amber-400" />
-                    <span>{activeTube.isHeating ? "Extinguish Heating" : "Heat over Bunsen Burner"}</span>
+                    <span>{activeTube.isHeating ? "Extinguish Burner Heating" : "Heat over Bunsen Burner"}</span>
                   </span>
-                  <span className="text-[10px]">{activeTube.isHeating ? "HEATING" : "Cold"}</span>
+                  <span className="text-[10px] font-bold">{activeTube.isHeating ? "HEATING" : "Cold"}</span>
                 </button>
 
+                {/* Scratch Inner Tube Walls (Group V/VI crystallization) */}
+                <button
+                  type="button"
+                  onClick={handleScratchWalls}
+                  className="w-full py-1.5 px-3 bg-zinc-900 hover:bg-zinc-800 text-zinc-200 text-xs font-mono rounded-lg border border-zinc-700 flex items-center justify-between transition"
+                >
+                  <span className="flex items-center gap-2">
+                    <Wand2 className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Scratch Inner Tube Walls with Glass Rod</span>
+                  </span>
+                  <span className="text-[10px] text-zinc-400">{activeTube.isScratched ? "Scratched" : "Rod"}</span>
+                </button>
+
+                {/* Lime water delivery tube (2 stages: milky -> cleared) */}
                 {activeTube.reactionResult?.hasEffervescence && (
                   <button
                     type="button"
                     onClick={handlePassGasLimeWater}
-                    disabled={isPassingGasToLimeWater}
-                    className="w-full py-2 px-3 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-mono rounded-lg border border-cyan-800/80 flex items-center justify-between transition"
+                    className="w-full py-1.5 px-3 bg-zinc-800 hover:bg-zinc-700 text-cyan-200 text-xs font-mono rounded-lg border border-cyan-800/80 flex items-center justify-between transition"
                   >
                     <span className="flex items-center gap-2">
                       <Wind className="w-3.5 h-3.5 text-cyan-300" />
-                      <span>Pass Gas to Lime Water</span>
+                      <span>
+                        {activeTube.limeWaterStage === 1
+                          ? "Continue Passing Gas in Excess (CO₂)"
+                          : "Pass Gas to Lime Water"}
+                      </span>
                     </span>
-                    <span className="text-[10px] text-cyan-400">
-                      {isPassingGasToLimeWater ? "Bubbling..." : "Delivery Tube"}
+                    <span className="text-[9px] text-cyan-400">
+                      {activeTube.limeWaterStage === 1 ? "Turn Clear" : "Delivery Tube"}
                     </span>
                   </button>
                 )}
 
+                {/* Glass rod dipped in conc. HCl (for NH4+) */}
+                {activeTube.isHeating && activeTube.reagentsAdded["naoh"] > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleTestConcHclGlassRod}
+                    className="w-full py-1.5 px-3 bg-amber-950/60 hover:bg-amber-900/80 text-amber-200 text-xs font-mono rounded-lg border border-amber-700/80 flex items-center justify-between transition"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                      <span>Hold Glass Rod Dipped in Conc. HCl near Mouth</span>
+                    </span>
+                    <span className="text-[9px] text-amber-400">Group 0</span>
+                  </button>
+                )}
+
+                {/* Glass rod dipped in NH4OH (for Cl-) */}
+                {activeTube.reagentsAdded["conc_h2so4"] > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleTestNh4ohGlassRod}
+                    className="w-full py-1.5 px-3 bg-amber-950/60 hover:bg-amber-900/80 text-amber-200 text-xs font-mono rounded-lg border border-amber-700/80 flex items-center justify-between transition"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                      <span>Hold Glass Rod Dipped in NH₄OH near Mouth</span>
+                    </span>
+                    <span className="text-[9px] text-amber-400">Cl⁻ Fumes</span>
+                  </button>
+                )}
+
+                {/* Rinse & Discard Active Tube */}
                 <button
                   type="button"
                   onClick={handleCleanActiveTube}
-                  className="w-full py-2 px-3 bg-zinc-900 hover:bg-rose-950/60 hover:text-rose-300 text-zinc-400 text-xs font-mono rounded-lg border border-zinc-800 flex items-center justify-center gap-1.5 transition"
+                  className="w-full py-1.5 px-3 bg-zinc-900 hover:bg-rose-950/60 hover:text-rose-300 text-zinc-400 text-xs font-mono rounded-lg border border-zinc-800 flex items-center justify-center gap-1.5 transition"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Rinse & Discard Active Tube</span>
+                  <span>Rinse & Discard Active Tube {activeTubeId}</span>
                 </button>
               </div>
             </div>
 
-            {/* Lime water delivery tube observation (if triggered) */}
-            {limeWaterMilky && (
+            {/* Lime water delivery tube observation notification */}
+            {activeTube.limeWaterStage > 0 && (
               <div className="p-3 bg-zinc-900 border border-cyan-800/50 rounded-xl text-xs font-mono text-cyan-200 flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 text-cyan-400 flex-shrink-0 mt-0.5" />
                 <div>
-                  <span className="font-bold">Lime Water Test Result: </span>
-                  <span>Clear lime water turns visibly milky/turbid as the evolved gas bubbles through it.</span>
+                  <span className="font-bold">Lime Water Test: </span>
+                  <span>
+                    {activeTube.limeWaterStage === 1
+                      ? "Clear lime water turns visibly milky and turbid as the gas bubbles through."
+                      : "On continued bubbling in excess, the milky turbidity completely dissolves, returning to a clear, colourless solution."}
+                  </span>
                 </div>
               </div>
             )}
@@ -450,13 +737,27 @@ export default function SaltAnalysisWorkbench({
               </span>
             </div>
 
-            <p className="text-[11px] font-mono text-zinc-400 leading-relaxed">
-              Add drops one by one to observe immediate changes or excess reagent solubility behavior.
-            </p>
+            {/* Category Filter Tabs */}
+            <div className="flex items-center gap-1 p-1 bg-zinc-900 rounded-lg text-[10px] font-mono">
+              {(["All", "Solvents & Acids", "Group Reagents", "Confirmatory"] as const).map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setSelectedCategory(cat)}
+                  className={`flex-1 py-1 rounded transition text-center ${
+                    selectedCategory === cat
+                      ? "bg-zinc-800 text-amber-300 font-bold shadow-sm"
+                      : "text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
 
             {/* Reagents Grid */}
             <div className="grid grid-cols-2 gap-2 max-h-72 overflow-y-auto pr-1">
-              {SALT_REAGENTS.map((reagent) => {
+              {filteredReagents.map((reagent) => {
                 const count = activeTube.reagentsAdded[reagent.id] || 0;
                 return (
                   <button
@@ -498,21 +799,23 @@ export default function SaltAnalysisWorkbench({
               <span className="text-[10px] font-mono text-zinc-500">NO LABELS</span>
             </div>
 
-            <div className="min-h-24 p-3 bg-zinc-900/70 border border-zinc-800 rounded-xl font-mono text-xs text-zinc-300 leading-relaxed flex items-start gap-2">
+            <div className="min-h-28 p-3 bg-zinc-900/70 border border-zinc-800 rounded-xl font-mono text-xs text-zinc-300 leading-relaxed flex items-start gap-2">
               {activeTube.reactionResult ? (
                 <>
                   <div className="w-2 h-2 rounded-full bg-amber-400 mt-1.5 flex-shrink-0 animate-ping" />
-                  <div>{activeTube.reactionResult.sensoryDescription}</div>
+                  <div className="space-y-1">
+                    <div>{activeTube.reactionResult.sensoryDescription}</div>
+                  </div>
                 </>
               ) : (
                 <div className="text-zinc-500 italic">
-                  No reaction yet. Add sample and introduce reagents from the shelf to observe changes.
+                  No reaction yet. Add unknown salt pinch and introduce solvents or reagents from the shelf.
                 </div>
               )}
             </div>
 
             <div className="text-[10px] font-mono text-zinc-500">
-              Note: Gas identity, ion name, and formulas are never disclosed. Reason systematically from these observable outcomes.
+              Note: Gas names and radical identities are never labeled. Use group precipitation logic, elimination, and confirmatory tests systematically.
             </div>
           </div>
         </div>
@@ -521,8 +824,8 @@ export default function SaltAnalysisWorkbench({
       {/* ── STUDENT OBSERVATION TABLE ───────────────────────────────── */}
       <ChemistryNotebookTable
         tableName="Salt Analysis Student Observation & Inference Sheet"
-        initialColumns={["Test / Experiment Performed", "Observation (Color / Precipitate / Gas)", "Inference"]}
-        hintText="Type your observed preliminary tests, dry heating, wet tests, and group analysis steps."
+        initialColumns={["Test / Experiment Performed", "Observation (Color / Precipitate / Gas / Odor)", "Inference"]}
+        hintText="Record your preliminary observations, flame test, group-wise elimination steps, and confirmatory tests."
       />
     </div>
   );
