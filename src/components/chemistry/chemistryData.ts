@@ -1706,3 +1706,201 @@ export function calculateOrganicReaction(
     sensoryDescription: "No apparent chemical reaction observed.",
   };
 }
+
+// ============================================================================
+// SALT DEDUCTION & ANSWER CHECKER UTILITIES
+// ============================================================================
+
+export interface SaltDetailInfo {
+  formulaFormatted: string;
+  name: string;
+  cationFormatted: string;
+  anionFormatted: string;
+}
+
+export const SALT_DETAILS: Record<string, SaltDetailInfo> = {
+  NH4Cl: {
+    formulaFormatted: "NH₄Cl",
+    name: "Ammonium Chloride",
+    cationFormatted: "NH₄⁺ (Ammonium)",
+    anionFormatted: "Cl⁻ (Chloride)",
+  },
+  NH4Br: {
+    formulaFormatted: "NH₄Br",
+    name: "Ammonium Bromide",
+    cationFormatted: "NH₄⁺ (Ammonium)",
+    anionFormatted: "Br⁻ (Bromide)",
+  },
+  NH42CO3: {
+    formulaFormatted: "(NH₄)₂CO₃",
+    name: "Ammonium Carbonate",
+    cationFormatted: "NH₄⁺ (Ammonium)",
+    anionFormatted: "CO₃²⁻ (Carbonate)",
+  },
+  CaCO3: {
+    formulaFormatted: "CaCO₃",
+    name: "Calcium Carbonate",
+    cationFormatted: "Ca²⁺ (Calcium)",
+    anionFormatted: "CO₃²⁻ (Carbonate)",
+  },
+  BaCl2: {
+    formulaFormatted: "BaCl₂",
+    name: "Barium Chloride",
+    cationFormatted: "Ba²⁺ (Barium)",
+    anionFormatted: "Cl⁻ (Chloride)",
+  },
+  BaNO32: {
+    formulaFormatted: "Ba(NO₃)₂",
+    name: "Barium Nitrate",
+    cationFormatted: "Ba²⁺ (Barium)",
+    anionFormatted: "NO₃⁻ (Nitrate)",
+  },
+  SrCl2: {
+    formulaFormatted: "SrCl₂",
+    name: "Strontium Chloride",
+    cationFormatted: "Sr²⁺ (Strontium)",
+    anionFormatted: "Cl⁻ (Chloride)",
+  },
+  Al2SO43: {
+    formulaFormatted: "Al₂(SO₄)₃",
+    name: "Aluminium Sulphate",
+    cationFormatted: "Al³⁺ (Aluminium)",
+    anionFormatted: "SO₄²⁻ (Sulphate)",
+  },
+  ZnSO4: {
+    formulaFormatted: "ZnSO₄",
+    name: "Zinc Sulphate",
+    cationFormatted: "Zn²⁺ (Zinc)",
+    anionFormatted: "SO₄²⁻ (Sulphate)",
+  },
+  MgSO4: {
+    formulaFormatted: "MgSO₄",
+    name: "Magnesium Sulphate",
+    cationFormatted: "Mg²⁺ (Magnesium)",
+    anionFormatted: "SO₄²⁻ (Sulphate)",
+  },
+  MgCO3: {
+    formulaFormatted: "MgCO₃",
+    name: "Magnesium Carbonate",
+    cationFormatted: "Mg²⁺ (Magnesium)",
+    anionFormatted: "CO₃²⁻ (Carbonate)",
+  },
+};
+
+export interface SaltCheckResult {
+  status: "correct" | "partial_cation" | "partial_anion" | "incorrect" | "empty";
+  message: string;
+}
+
+export function checkSaltAnswer(
+  rawInput: string,
+  actualSalt: SaltDefinition
+): SaltCheckResult {
+  const norm = rawInput.toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (!norm) {
+    return {
+      status: "empty",
+      message: "Please enter a salt formula or name to verify.",
+    };
+  }
+
+  const details = SALT_DETAILS[actualSalt.id] || {
+    formulaFormatted: actualSalt.formula,
+    name: actualSalt.id,
+    cationFormatted: actualSalt.cation,
+    anionFormatted: actualSalt.anion,
+  };
+
+  // Known exact aliases for all 11 school pool salts
+  const EXACT_ALIASES: Record<string, string[]> = {
+    NH4Cl: ["nh4cl", "ammoniumchloride"],
+    NH4Br: ["nh4br", "ammoniumbromide"],
+    NH42CO3: ["nh42co3", "ammoniumcarbonate"],
+    CaCO3: ["caco3", "calciumcarbonate"],
+    BaCl2: ["bacl2", "bariumchloride"],
+    BaNO32: ["bano32", "ba(no3)2", "bariumnitrate"],
+    SrCl2: ["srcl2", "strontiumchloride"],
+    Al2SO43: [
+      "al2so43",
+      "al2(so4)3",
+      "aluminiumsulphate",
+      "aluminumsulfate",
+      "aluminiumsulfate",
+      "aluminumsulphate",
+    ],
+    ZnSO4: ["znso4", "zincsulphate", "zincsulfate"],
+    MgSO4: ["mgso4", "magnesiumsulphate", "magnesiumsulfate"],
+    MgCO3: ["mgco3", "magnesiumcarbonate"],
+  };
+
+  const aliases = EXACT_ALIASES[actualSalt.id] || [];
+  if (aliases.some((a) => norm === a.replace(/[^a-z0-9]/g, ""))) {
+    return {
+      status: "correct",
+      message: `🎉 Correct! The unknown salt is ${details.formulaFormatted} (${details.name}). Basic radical: ${details.cationFormatted}, Acid radical: ${details.anionFormatted}.`,
+    };
+  }
+
+  // Identify guessed cation
+  let guessedCation: CationId | null = null;
+  if (norm.includes("ammonium") || norm.includes("nh4")) guessedCation = "NH4+";
+  else if (norm.includes("calcium") || norm.startsWith("ca")) guessedCation = "Ca2+";
+  else if (norm.includes("barium") || norm.startsWith("ba")) guessedCation = "Ba2+";
+  else if (norm.includes("strontium") || norm.startsWith("sr")) guessedCation = "Sr2+";
+  else if (
+    norm.includes("aluminium") ||
+    norm.includes("aluminum") ||
+    norm.startsWith("al")
+  )
+    guessedCation = "Al3+";
+  else if (norm.includes("zinc") || norm.startsWith("zn")) guessedCation = "Zn2+";
+  else if (norm.includes("magnesium") || norm.startsWith("mg")) guessedCation = "Mg2+";
+
+  // Identify guessed anion
+  let guessedAnion: AnionId | null = null;
+  if (norm.includes("carbonate") || norm.includes("co3")) guessedAnion = "CO3_2-";
+  else if (norm.includes("chloride") || norm.includes("cl")) guessedAnion = "Cl-";
+  else if (norm.includes("bromide") || norm.includes("br")) guessedAnion = "Br-";
+  else if (norm.includes("nitrate") || norm.includes("no3")) guessedAnion = "NO3-";
+  else if (
+    norm.includes("sulphate") ||
+    norm.includes("sulfate") ||
+    norm.includes("so4")
+  )
+    guessedAnion = "SO4_2-";
+
+  if (guessedCation === actualSalt.cation && guessedAnion === actualSalt.anion) {
+    return {
+      status: "correct",
+      message: `🎉 Correct! The unknown salt is ${details.formulaFormatted} (${details.name}). Basic radical: ${details.cationFormatted}, Acid radical: ${details.anionFormatted}.`,
+    };
+  }
+
+  if (
+    guessedCation === actualSalt.cation &&
+    guessedAnion &&
+    guessedAnion !== actualSalt.anion
+  ) {
+    return {
+      status: "partial_cation",
+      message: `⚠️ Partially correct! The basic radical (cation) is correct, but the acid radical (anion) is incorrect. Check your acid radical reactions and confirmatory tests.`,
+    };
+  }
+
+  if (
+    guessedAnion === actualSalt.anion &&
+    guessedCation &&
+    guessedCation !== actualSalt.cation
+  ) {
+    return {
+      status: "partial_anion",
+      message: `⚠️ Partially correct! The acid radical (anion) is correct, but the basic radical (cation) is incorrect. Check your group-wise elimination and confirmatory tests.`,
+    };
+  }
+
+  return {
+    status: "incorrect",
+    message: `❌ Incorrect. Neither radical matches your answer. Review your physical observations, flame test, and group elimination tests, then try again!`,
+  };
+}
+

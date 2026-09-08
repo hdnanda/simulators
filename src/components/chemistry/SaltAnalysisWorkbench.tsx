@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import {
   SaltDefinition,
   SALT_DATABASE,
@@ -8,6 +8,9 @@ import {
   SaltReagentId,
   calculateSaltReaction,
   WetReactionResult,
+  SALT_DETAILS,
+  checkSaltAnswer,
+  SaltCheckResult,
 } from "./chemistryData";
 import ChemicalTestTube from "./ChemicalTestTube";
 import FlameTestView from "./FlameTestView";
@@ -23,6 +26,9 @@ import {
   Wind,
   Layers,
   Wand2,
+  CheckCircle2,
+  XCircle,
+  Check,
 } from "lucide-react";
 
 interface TubeState {
@@ -102,6 +108,26 @@ export default function SaltAnalysisWorkbench({
   const [selectedCategory, setSelectedCategory] = useState<
     "All" | "Solvents & Acids" | "Group Reagents" | "Confirmatory"
   >("All");
+
+  // Salt Deduction & Answer Checker State
+  const [deductionInput, setDeductionInput] = useState<string>("");
+  const [deductionResult, setDeductionResult] = useState<SaltCheckResult>({
+    status: "empty",
+    message: "",
+  });
+  const [hasRevealedAnswer, setHasRevealedAnswer] = useState<boolean>(false);
+
+  // Reset deduction state when session seed changes
+  useEffect(() => {
+    setDeductionInput("");
+    setDeductionResult({ status: "empty", message: "" });
+    setHasRevealedAnswer(false);
+  }, [sessionSeed]);
+
+  const handleCheckDeduction = () => {
+    const result = checkSaltAnswer(deductionInput, unknownSalt);
+    setDeductionResult(result);
+  };
 
   const activeTube = tubes.find((t) => t.id === activeTubeId) || tubes[0];
 
@@ -816,6 +842,125 @@ export default function SaltAnalysisWorkbench({
 
             <div className="text-[10px] font-mono text-zinc-500">
               Note: Gas names and radical identities are never labeled. Use group precipitation logic, elimination, and confirmatory tests systematically.
+            </div>
+          </div>
+
+          {/* Salt Deduction & Answer Checker Box */}
+          <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-4 shadow-xl space-y-3">
+            <div className="flex items-center justify-between border-b border-zinc-800/80 pb-2">
+              <span className="text-xs font-mono font-bold text-zinc-200 uppercase tracking-wider flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                <span>Verify Your Answer</span>
+              </span>
+              <span className="text-[10px] font-mono text-zinc-500">
+                Self-Check
+              </span>
+            </div>
+
+            <p className="text-[11px] font-mono text-zinc-400">
+              Type what you think the unknown salt is (formula or name) to check if your deduction is right:
+            </p>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleCheckDeduction();
+              }}
+              className="flex items-center gap-2"
+            >
+              <input
+                type="text"
+                value={deductionInput}
+                onChange={(e) => {
+                  setDeductionInput(e.target.value);
+                  if (deductionResult.status !== "empty") {
+                    setDeductionResult({ status: "empty", message: "" });
+                  }
+                }}
+                placeholder="e.g. NH4Cl, BaCl2, Calcium carbonate..."
+                className="flex-1 bg-zinc-900 border border-zinc-700 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-xl px-3 py-2 text-xs font-mono text-white placeholder-zinc-500 outline-none transition"
+              />
+              <button
+                type="submit"
+                disabled={!deductionInput.trim()}
+                className={`px-3.5 py-2 rounded-xl text-xs font-mono font-bold transition flex items-center gap-1.5 ${
+                  deductionInput.trim()
+                    ? "bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-900/30 active:scale-95"
+                    : "bg-zinc-800 text-zinc-500 border border-zinc-700 cursor-not-allowed"
+                }`}
+              >
+                <Check className="w-3.5 h-3.5" />
+                <span>Check</span>
+              </button>
+            </form>
+
+            {/* Feedback Banner */}
+            {deductionResult.status !== "empty" && (
+              <div
+                className={`p-3 rounded-xl border text-xs font-mono transition-all flex items-start gap-2.5 ${
+                  deductionResult.status === "correct"
+                    ? "bg-emerald-950/50 border-emerald-500/60 text-emerald-200"
+                    : deductionResult.status === "partial_cation" ||
+                      deductionResult.status === "partial_anion"
+                    ? "bg-amber-950/40 border-amber-500/60 text-amber-200"
+                    : "bg-rose-950/40 border-rose-500/60 text-rose-200"
+                }`}
+              >
+                {deductionResult.status === "correct" ? (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 mt-0.5 flex-shrink-0" />
+                ) : deductionResult.status === "partial_cation" ||
+                  deductionResult.status === "partial_anion" ? (
+                  <AlertCircle className="w-4 h-4 text-amber-400 mt-0.5 flex-shrink-0" />
+                ) : (
+                  <XCircle className="w-4 h-4 text-rose-400 mt-0.5 flex-shrink-0" />
+                )}
+                <div className="flex-1 leading-relaxed">
+                  {deductionResult.message}
+                </div>
+              </div>
+            )}
+
+            {/* Reveal Answer Option */}
+            <div className="pt-1 flex items-center justify-between border-t border-zinc-800/60 text-[10px] font-mono">
+              {!hasRevealedAnswer ? (
+                <button
+                  type="button"
+                  onClick={() => setHasRevealedAnswer(true)}
+                  className="text-zinc-500 hover:text-amber-400 underline transition"
+                >
+                  Stuck? Reveal unknown salt identity
+                </button>
+              ) : (
+                <div className="p-2.5 bg-zinc-900 border border-zinc-700 rounded-xl w-full text-zinc-300 space-y-1">
+                  <div className="text-amber-400 font-bold flex items-center justify-between">
+                    <span>Revealed Salt Identity:</span>
+                    <button
+                      type="button"
+                      onClick={() => setHasRevealedAnswer(false)}
+                      className="text-[9px] text-zinc-400 hover:text-zinc-200"
+                    >
+                      Hide
+                    </button>
+                  </div>
+                  <div className="text-xs">
+                    Formula:{" "}
+                    <span className="text-white font-bold">
+                      {SALT_DETAILS[unknownSalt.id]?.formulaFormatted || unknownSalt.formula}
+                    </span>{" "}
+                    ({SALT_DETAILS[unknownSalt.id]?.name || unknownSalt.id})
+                  </div>
+                  <div className="text-[11px] text-zinc-400">
+                    Basic Radical (Cation):{" "}
+                    <span className="text-emerald-400">
+                      {SALT_DETAILS[unknownSalt.id]?.cationFormatted || unknownSalt.cation}
+                    </span>{" "}
+                    | Acid Radical (Anion):{" "}
+                    <span className="text-cyan-400">
+                      {SALT_DETAILS[unknownSalt.id]?.anionFormatted || unknownSalt.anion}
+                    </span>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>
