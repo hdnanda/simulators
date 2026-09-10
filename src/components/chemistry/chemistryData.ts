@@ -1705,6 +1705,7 @@ export type FunctionalGroupId =
   | "ketone_general"
   | "carboxylic_acid_aliphatic"
   | "carboxylic_acid_aromatic"
+  | "carboxylic_acid_unsaturated"
   | "alcohol_primary"
   | "alcohol_tertiary"
   | "phenol"
@@ -1717,6 +1718,8 @@ export interface OrganicCompoundDefinition {
   color: string;
   appearanceDescription: string;
   smellDescription: string;
+  isUnsaturated?: boolean;
+  isNaohSoluble?: boolean;
 }
 
 export const ORGANIC_UNKNOWN_POOL: OrganicCompoundDefinition[] = [
@@ -1727,6 +1730,8 @@ export const ORGANIC_UNKNOWN_POOL: OrganicCompoundDefinition[] = [
     color: "#ffffff",
     appearanceDescription: "Colorless mobile liquid, volatile with vapor mist at room temperature.",
     smellDescription: "Pungent, suffocating, sharply penetrating odor.",
+    isUnsaturated: false,
+    isNaohSoluble: true,
   },
   {
     id: "OG2",
@@ -1735,6 +1740,8 @@ export const ORGANIC_UNKNOWN_POOL: OrganicCompoundDefinition[] = [
     color: "#fef9c3",
     appearanceDescription: "Pale yellowish oily liquid with high refractive index.",
     smellDescription: "Characteristic pleasant bitter almond fragrance.",
+    isUnsaturated: false,
+    isNaohSoluble: false,
   },
   {
     id: "OG3",
@@ -1743,6 +1750,8 @@ export const ORGANIC_UNKNOWN_POOL: OrganicCompoundDefinition[] = [
     color: "#ffffff",
     appearanceDescription: "Clear colorless volatile liquid, miscible in water.",
     smellDescription: "Characteristic sweet, pleasant, nail-polish remover scent.",
+    isUnsaturated: false,
+    isNaohSoluble: true,
   },
   {
     id: "OG4",
@@ -1751,6 +1760,8 @@ export const ORGANIC_UNKNOWN_POOL: OrganicCompoundDefinition[] = [
     color: "#ffffff",
     appearanceDescription: "Clear colorless liquid, slightly viscous.",
     smellDescription: "Sharp, pungent, penetrating vinegar-like acid smell.",
+    isUnsaturated: false,
+    isNaohSoluble: true,
   },
   {
     id: "OG5",
@@ -1759,6 +1770,8 @@ export const ORGANIC_UNKNOWN_POOL: OrganicCompoundDefinition[] = [
     color: "#ffffff",
     appearanceDescription: "White lustrous crystalline flakes / needles.",
     smellDescription: "Faint characteristic balsamic / aromatic odor.",
+    isUnsaturated: false,
+    isNaohSoluble: true,
   },
   {
     id: "OG6",
@@ -1767,6 +1780,8 @@ export const ORGANIC_UNKNOWN_POOL: OrganicCompoundDefinition[] = [
     color: "#ffffff",
     appearanceDescription: "Clear colorless mobile liquid.",
     smellDescription: "Pleasant spirituous / alcoholic aroma.",
+    isUnsaturated: false,
+    isNaohSoluble: true,
   },
   {
     id: "OG7",
@@ -1775,6 +1790,8 @@ export const ORGANIC_UNKNOWN_POOL: OrganicCompoundDefinition[] = [
     color: "#ffffff",
     appearanceDescription: "Colorless oily liquid, freezes near 25°C.",
     smellDescription: "Distinct camphor-like aromatic odor.",
+    isUnsaturated: false,
+    isNaohSoluble: true,
   },
   {
     id: "OG8",
@@ -1783,6 +1800,8 @@ export const ORGANIC_UNKNOWN_POOL: OrganicCompoundDefinition[] = [
     color: "#fed7aa",
     appearanceDescription: "Deliquescent needle crystals, slightly pinkish-brown from light exposure.",
     smellDescription: "Pungent, sweet, medicinal carbolic / hospital odor.",
+    isUnsaturated: false,
+    isNaohSoluble: true,
   },
   {
     id: "OG9",
@@ -1791,6 +1810,18 @@ export const ORGANIC_UNKNOWN_POOL: OrganicCompoundDefinition[] = [
     color: "#fef08a",
     appearanceDescription: "Pale yellow-brown oily liquid, darkening on standing.",
     smellDescription: "Characteristic fishy, disagreeable amine odor.",
+    isUnsaturated: false,
+    isNaohSoluble: false,
+  },
+  {
+    id: "OG10",
+    group: "carboxylic_acid_unsaturated",
+    physicalState: "crystalline_solid",
+    color: "#ffffff",
+    appearanceDescription: "White crystalline powder or fine lustrous needles.",
+    smellDescription: "Faint, pleasant, sweetish honey-like balsamic odor.",
+    isUnsaturated: true,
+    isNaohSoluble: true,
   },
 ];
 
@@ -1805,7 +1836,16 @@ export type OrganicReagentId =
   | "litmus_red"
   | "lucas"
   | "ceric_ammonium_nitrate"
-  | "bromine_water";
+  | "bromine_water"
+  | "ccl4"
+  | "naoh_sol"
+  | "ethanol"
+  | "conc_h2so4_org"
+  | "chcl3"
+  | "alcoholic_koh"
+  | "dil_hcl_org"
+  | "nano2_sol"
+  | "beta_naphthol_alkaline";
 
 export interface OrganicReagentInfo {
   id: OrganicReagentId;
@@ -1825,28 +1865,320 @@ export const ORGANIC_REAGENTS: OrganicReagentInfo[] = [
   { id: "litmus_red", name: "Red Litmus Strip", commonLabel: "Red Litmus Paper", liquidColor: "#ef4444" },
   { id: "lucas", name: "Lucas Reagent (ZnCl₂ + Conc. HCl)", commonLabel: "Lucas Reagent", liquidColor: "#f8fafc" },
   { id: "ceric_ammonium_nitrate", name: "Ceric Ammonium Nitrate", commonLabel: "CAN Reagent", liquidColor: "#f59e0b" },
-  { id: "bromine_water", name: "Bromine Water", commonLabel: "Bromine Water", liquidColor: "#b45309" },
+  { id: "bromine_water", name: "Bromine Water (Aqueous Br₂)", commonLabel: "Bromine Water", liquidColor: "#b45309" },
+  { id: "ccl4", name: "Carbon Tetrachloride Solvent", commonLabel: "CCl₄ Solvent", liquidColor: "rgba(241, 245, 249, 0.4)" },
+  { id: "naoh_sol", name: "Sodium Hydroxide Solution (10% NaOH)", commonLabel: "10% NaOH Solution", liquidColor: "#f8fafc" },
+  { id: "ethanol", name: "Absolute Ethanol (C₂H₅OH)", commonLabel: "Ethanol (for Ester)", liquidColor: "#f1f5f9" },
+  { id: "conc_h2so4_org", name: "Concentrated Sulfuric Acid", commonLabel: "Conc. H₂SO₄", liquidColor: "#e2e8f0" },
+  { id: "chcl3", name: "Chloroform (CHCl₃)", commonLabel: "Chloroform (CHCl₃)", liquidColor: "#f8fafc" },
+  { id: "alcoholic_koh", name: "Alcoholic Potassium Hydroxide", commonLabel: "Alcoholic KOH", liquidColor: "#fef08a" },
+  { id: "dil_hcl_org", name: "Dilute Hydrochloric Acid (Dil. HCl)", commonLabel: "Dilute HCl", liquidColor: "#f8fafc" },
+  { id: "nano2_sol", name: "Sodium Nitrite Solution (Cold NaNO₂)", commonLabel: "Cold NaNO₂ Soln", liquidColor: "#eff6ff" },
+  { id: "beta_naphthol_alkaline", name: "β-Naphthol in Alkaline Solution", commonLabel: "β-Naphthol (Alkaline)", liquidColor: "#fed7aa" },
 ];
 
 export interface OrganicReactionResult {
   liquidColor: string;
   liquidOpacity: number;
   precipitateColor?: string;
-  precipitateTexture?: "crystalline" | "curdy" | "dense" | "powder";
+  precipitateTexture?: "crystalline" | "curdy" | "dense" | "powder" | "gelatinous";
   hasSilverMirror?: boolean;
   hasEffervescence?: boolean;
   litmusResult?: "turned_red" | "turned_blue" | "no_change";
   turbidityTimeMinutes?: number;
+  hasSeparateLayer?: boolean;
+  layerType?: "ester_droplets" | "insoluble_globule" | "azo_dye";
+  hasFoulOdorWarning?: boolean;
   sensoryDescription: string;
 }
 
 export function calculateOrganicReaction(
   compound: OrganicCompoundDefinition,
   reagentId: OrganicReagentId,
-  isHeatedInWaterBath: boolean = false
+  isHeatedInWaterBath: boolean = false,
+  options?: {
+    allReagents?: Record<string, number>;
+    isInIceBath?: boolean;
+    wasCooledInIceBath?: boolean;
+    isShaken?: boolean;
+    pouredInto?: "water" | "na2co3";
+  }
 ): OrganicReactionResult {
   const g = compound.group;
+  const hasReagent = (r: OrganicReagentId) => !!(options?.allReagents?.[r] || reagentId === r);
 
+  // 1. UNSATURATION TEST: CCl4 + Bromine Water + Shaking
+  if (reagentId === "ccl4") {
+    return {
+      liquidColor: "rgba(241, 245, 249, 0.25)",
+      liquidOpacity: 0.3,
+      sensoryDescription:
+        "Sample dissolves / disperses into the organic CCl₄ solvent layer. Add bromine water dropwise while shaking to test for unsaturation.",
+    };
+  }
+
+  if (reagentId === "bromine_water") {
+    const withCcl4 = !!options?.allReagents?.["ccl4"];
+    if (withCcl4) {
+      if (!options?.isShaken) {
+        return {
+          liquidColor: "#b45309",
+          liquidOpacity: 0.6,
+          hasSeparateLayer: true,
+          layerType: "insoluble_globule",
+          sensoryDescription:
+            "Orange-brown bromine water forms a distinct upper layer over CCl₄. Click 'Shake Tube Thoroughly' to mix.",
+        };
+      }
+      // Shaken in CCl4:
+      if (compound.isUnsaturated) {
+        return {
+          liquidColor: "rgba(255, 255, 255, 0.08)",
+          liquidOpacity: 0.15,
+          hasSeparateLayer: false,
+          sensoryDescription:
+            "Upon shaking vigorously, the orange color of the bromine water decolorizes completely, fading to a water-clear, colorless liquid (addition of bromine across the unsaturated carbon-carbon bond).",
+        };
+      }
+      return {
+        liquidColor: "#b45309",
+        liquidOpacity: 0.55,
+        hasSeparateLayer: false,
+        sensoryDescription:
+          "Even after vigorous shaking, the orange-brown color of bromine persists stubbornly throughout the mixture; no decolorization occurs.",
+      };
+    }
+
+    // Direct aqueous bromine water
+    if (compound.isUnsaturated) {
+      return {
+        liquidColor: "rgba(255, 255, 255, 0.08)",
+        liquidOpacity: 0.15,
+        sensoryDescription:
+          "Orange-brown color of bromine water is rapidly decolorized on contact, remaining clear and colorless without any precipitate.",
+      };
+    }
+    if (g === "phenol") {
+      return {
+        liquidColor: "#ffffff",
+        liquidOpacity: 0.4,
+        precipitateColor: "#ffffff",
+        precipitateTexture: "crystalline",
+        sensoryDescription:
+          "The brown color of bromine water is completely discharged, with rapid separation of a white crystalline precipitate with an intense carbolic antiseptic smell.",
+      };
+    }
+    if (g === "primary_amine") {
+      return {
+        liquidColor: "#ffffff",
+        liquidOpacity: 0.4,
+        precipitateColor: "#fef08a",
+        precipitateTexture: "crystalline",
+        sensoryDescription:
+          "Bromine color discharges, forming a pale yellow-white precipitate.",
+      };
+    }
+    return {
+      liquidColor: "#b45309",
+      liquidOpacity: 0.4,
+      sensoryDescription:
+        "Brown color of bromine water is not discharged; no precipitate formed.",
+    };
+  }
+
+  // 2. NaOH SOLUBILITY TEST
+  if (reagentId === "naoh_sol") {
+    if (compound.isNaohSoluble) {
+      return {
+        liquidColor: "#f8fafc",
+        liquidOpacity: 0.15,
+        hasSeparateLayer: false,
+        sensoryDescription:
+          "The sample dissolves completely and homogeneously into the aqueous NaOH solution, forming a crystal-clear, transparent single-phase liquid.",
+      };
+    }
+    return {
+      liquidColor: "#fef08a",
+      liquidOpacity: 0.35,
+      hasSeparateLayer: true,
+      layerType: "insoluble_globule",
+      sensoryDescription:
+        "The sample does not dissolve in the aqueous NaOH; it remains separated and suspended as an undissolved, immiscible oily globule/layer that does not mix even on shaking.",
+    };
+  }
+
+  // 3. ESTERIFICATION TEST (Ethanol + Conc. H2SO4 + Heat + Cool + Pour Out)
+  if (options?.pouredInto === "water") {
+    if (g.startsWith("carboxylic_acid")) {
+      return {
+        liquidColor: "#f8fafc",
+        liquidOpacity: 0.25,
+        hasSeparateLayer: true,
+        layerType: "ester_droplets",
+        sensoryDescription:
+          "On pouring the cooled reaction mixture into cold water, distinct oily droplets of ester separate out and float on the water surface, emitting a sweet, pleasant, fruity apple/ester aroma.",
+      };
+    }
+    return {
+      liquidColor: "#f8fafc",
+      liquidOpacity: 0.15,
+      sensoryDescription:
+        "Contents mix into the water without any fruity aroma; no floating ester droplets or upper layer formed.",
+    };
+  }
+
+  if (options?.pouredInto === "na2co3") {
+    if (g.startsWith("carboxylic_acid")) {
+      return {
+        liquidColor: "#f8fafc",
+        liquidOpacity: 0.25,
+        hasEffervescence: true,
+        hasSeparateLayer: true,
+        layerType: "ester_droplets",
+        sensoryDescription:
+          "Brisk effervescence of CO₂ neutralizes excess acid, and a pleasant, sweet, fruity fragrance is emitted as a distinct upper oily ester layer separates.",
+      };
+    }
+    return {
+      liquidColor: "#f8fafc",
+      liquidOpacity: 0.15,
+      hasEffervescence: true,
+      sensoryDescription:
+        "Effervescence occurs from unreacted acid neutralization, but no sweet fruity odor or ester layer forms.",
+    };
+  }
+
+  if (reagentId === "ethanol" || reagentId === "conc_h2so4_org") {
+    const hasBoth = hasReagent("ethanol") && hasReagent("conc_h2so4_org");
+    if (hasBoth) {
+      if (isHeatedInWaterBath) {
+        return {
+          liquidColor: "#f8fafc",
+          liquidOpacity: 0.2,
+          sensoryDescription:
+            "Reaction mixture warming in hot water bath: Esterification proceeding. Allow to heat for 5–10 minutes, remove and cool to room temperature, then pour into water or Na₂CO₃ solution.",
+        };
+      }
+      return {
+        liquidColor: "#f8fafc",
+        liquidOpacity: 0.2,
+        sensoryDescription:
+          "Reaction mixture containing sample, ethanol, and conc. H₂SO₄ prepared. Immerse tube in hot boiling water bath to initiate esterification.",
+      };
+    }
+    return {
+      liquidColor: "#f8fafc",
+      liquidOpacity: 0.15,
+      sensoryDescription:
+        reagentId === "ethanol"
+          ? "Added absolute ethanol (~1 mL) to the tube."
+          : "Added concentrated H₂SO₄ carefully down the inner tube wall.",
+    };
+  }
+
+  // 4. CARBYLAMINE TEST (CHCl3 + Alcoholic KOH + Gentle Heat)
+  if (reagentId === "chcl3" || reagentId === "alcoholic_koh") {
+    const hasBoth = hasReagent("chcl3") && hasReagent("alcoholic_koh");
+    if (hasBoth) {
+      if (isHeatedInWaterBath) {
+        if (g === "primary_amine") {
+          return {
+            liquidColor: "#e2e8f0",
+            liquidOpacity: 0.35,
+            hasFoulOdorWarning: true,
+            sensoryDescription:
+              "⚠️ An intensely offensive, suffocating, extremely foul and nauseating isocyanide odor is emitted immediately upon gentle warming. The intolerable, penetrating stench compels you to step back and hold the tube away.",
+          };
+        }
+        return {
+          liquidColor: "#f8fafc",
+          liquidOpacity: 0.2,
+          sensoryDescription:
+            "Solution gently warms with mild solvent vapor; no offensive or foul isocyanide odor is produced.",
+        };
+      }
+      return {
+        liquidColor: "#f8fafc",
+        liquidOpacity: 0.2,
+        sensoryDescription:
+          "Sample mixed with CHCl₃ and alcoholic KOH. Immerse in hot water bath to warm gently and observe odour.",
+      };
+    }
+    return {
+      liquidColor: "#f8fafc",
+      liquidOpacity: 0.15,
+      sensoryDescription:
+        reagentId === "chcl3"
+          ? "Added chloroform (CHCl₃) to the tube."
+          : "Added alcoholic KOH solution to the tube.",
+    };
+  }
+
+  // 5. DIAZOTISATION & AZO DYE COUPLING TEST (Dil. HCl + Cold NaNO2 + β-Naphthol)
+  if (reagentId === "dil_hcl_org") {
+    return {
+      liquidColor: "#f8fafc",
+      liquidOpacity: 0.15,
+      sensoryDescription:
+        "Sample dissolved in dilute HCl. Place tube in Ice Bath (0°C–5°C) to chill before adding cold NaNO₂.",
+    };
+  }
+
+  if (reagentId === "nano2_sol") {
+    if (options?.isInIceBath || options?.wasCooledInIceBath) {
+      return {
+        liquidColor: "#eff6ff",
+        liquidOpacity: 0.2,
+        sensoryDescription:
+          "Cold NaNO₂ solution added dropwise while keeping tube ice-cold in the ice bath (< 5°C). Diazonium salt is formed and stabilized. Now add alkaline β-naphthol solution to couple.",
+      };
+    }
+    return {
+      liquidColor: "#ca8a04",
+      liquidOpacity: 0.35,
+      hasEffervescence: true,
+      sensoryDescription:
+        "⚠️ Added NaNO₂ at room temperature without ice cooling: Rapid effervescence of nitrogen gas bubbles with yellow-brown decomposition. The diazonium salt decomposed above 5°C.",
+    };
+  }
+
+  if (reagentId === "beta_naphthol_alkaline") {
+    const hasDiazoniumSteps = hasReagent("dil_hcl_org") && hasReagent("nano2_sol");
+    if (hasDiazoniumSteps) {
+      if (g === "primary_amine") {
+        if (options?.wasCooledInIceBath) {
+          return {
+            liquidColor: "#dc2626",
+            liquidOpacity: 0.95,
+            precipitateColor: "#b91c1c",
+            precipitateTexture: "dense",
+            layerType: "azo_dye",
+            sensoryDescription:
+              "Immediate formation of a brilliant, intense scarlet-red / orange-red azo dye precipitate that coats the liquid (confirms primary aromatic amine coupling).",
+          };
+        }
+        return {
+          liquidColor: "#78350f",
+          liquidOpacity: 0.4,
+          sensoryDescription:
+            "Muddy yellowish-brown solution with no bright scarlet azo dye precipitate. The diazonium salt had already decomposed because the ice bath cooling step was omitted.",
+        };
+      }
+      return {
+        liquidColor: "#fed7aa",
+        liquidOpacity: 0.3,
+        sensoryDescription:
+          "No orange-red azo dye precipitate formed. Solution retains only the pale color of alkaline β-naphthol.",
+      };
+    }
+    return {
+      liquidColor: "#fed7aa",
+      liquidOpacity: 0.3,
+      sensoryDescription: "Alkaline β-naphthol solution added to tube.",
+    };
+  }
+
+  // EXISTING TESTS
   if (reagentId === "2_4_dnp") {
     if (g.startsWith("aldehyde") || g.startsWith("ketone")) {
       return {
@@ -1956,7 +2288,7 @@ export function calculateOrganicReaction(
           "Deep blood-red coloration (wine-red) produced, which on boiling deposits a reddish-brown basic salt precipitate.",
       };
     }
-    if (g === "carboxylic_acid_aromatic") {
+    if (g === "carboxylic_acid_aromatic" || g === "carboxylic_acid_unsaturated") {
       return {
         liquidColor: "#d97706",
         liquidOpacity: 0.5,
@@ -2070,35 +2402,6 @@ export function calculateOrganicReaction(
       liquidOpacity: 0.25,
       sensoryDescription:
         "No red coloration formed; solution remains the pale yellow/orange of the reagent.",
-    };
-  }
-
-  if (reagentId === "bromine_water") {
-    if (g === "phenol") {
-      return {
-        liquidColor: "#ffffff",
-        liquidOpacity: 0.4,
-        precipitateColor: "#ffffff",
-        precipitateTexture: "crystalline",
-        sensoryDescription:
-          "The brown color of bromine water is completely discharged, with rapid separation of a white crystalline precipitate with an intense carbolic antiseptic smell.",
-      };
-    }
-    if (g === "primary_amine") {
-      return {
-        liquidColor: "#ffffff",
-        liquidOpacity: 0.4,
-        precipitateColor: "#fef08a",
-        precipitateTexture: "crystalline",
-        sensoryDescription:
-          "Bromine color discharges, forming a pale yellow-white precipitate.",
-      };
-    }
-    return {
-      liquidColor: "#b45309",
-      liquidOpacity: 0.4,
-      sensoryDescription:
-        "Brown color of bromine water is not discharged; no precipitate formed.",
     };
   }
 
@@ -2408,6 +2711,12 @@ export const ORGANIC_DETAILS: Record<string, OrganicDetailInfo> = {
     structuralFormula: "R-NH₂ / Ar-NH₂",
     confirmatoryTests: "Basic to moist red litmus paper (turns blue), distinct fishy amine smell, pale yellow precipitate with bromine water.",
   },
+  OG10: {
+    groupFormatted: "Carboxylic Acid (Unsaturated, Aromatic)",
+    name: "Unsaturated Carboxylic Acid (e.g. Cinnamic Acid)",
+    structuralFormula: "C₆H₅-CH=CH-COOH",
+    confirmatoryTests: "Decolorizes bromine water in CCl₄ without precipitate (addition to C=C double bond), brisk effervescence with 5% NaHCO₃, and sweet fruity ester odor upon esterification with ethanol.",
+  },
 };
 
 export interface OrganicCheckResult {
@@ -2473,6 +2782,11 @@ export function checkOrganicAnswer(
     OG9: [
       "primaryamine", "1amine", "amine", "amino", "nh2", "aniline",
       "benzenamine", "aminobenzene", "1degreeamine"
+    ],
+    OG10: [
+      "cinnamicacid", "cinnamic", "unsaturatedcarboxylicacid", "unsaturatedacid",
+      "unsaturated", "c=c", "doublebond", "carboxylicacid", "acid", "cooh",
+      "3phenylacrylicacid", "3phenylprop2enoicacid"
     ],
   };
 
@@ -2573,6 +2887,21 @@ export function checkOrganicAnswer(
       return {
         status: "correct",
         message: `🎉 Correct! The unknown sample contains the Carboxylic Acid (-COOH) functional group (${details.name}). Confirmatory observations: ${details.confirmatoryTests}`,
+      };
+    }
+  }
+
+  if (g === "carboxylic_acid_unsaturated") {
+    if (norm.includes("cinnamic") || norm.includes("unsaturated")) {
+      return {
+        status: "correct",
+        message: `🎉 Correct! The unknown sample is an Unsaturated Carboxylic Acid (Cinnamic Acid, C₆H₅-CH=CH-COOH). Confirmatory observations: ${details.confirmatoryTests}`,
+      };
+    }
+    if (norm.includes("carboxylic") || norm.includes("acid") || norm.includes("cooh")) {
+      return {
+        status: "correct",
+        message: `🎉 Correct! The unknown sample contains the Carboxylic Acid (-COOH) functional group (${details.name}). Note that it also possesses carbon-carbon unsaturation (tested with Br₂/CCl₄).`,
       };
     }
   }

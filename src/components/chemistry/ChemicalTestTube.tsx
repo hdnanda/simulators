@@ -23,6 +23,10 @@ export interface ChemicalTestTubeProps {
   };
   tubeLabel?: string;
   isSelected?: boolean;
+  isShaking?: boolean;
+  hasSeparateLayer?: boolean;
+  layerType?: "ester_droplets" | "insoluble_globule" | "azo_dye";
+  hasFoulOdor?: boolean;
   onClick?: () => void;
 }
 
@@ -43,6 +47,10 @@ export default function ChemicalTestTube({
   litmusPaper,
   tubeLabel,
   isSelected = false,
+  isShaking = false,
+  hasSeparateLayer = false,
+  layerType,
+  hasFoulOdor = false,
   onClick,
 }: ChemicalTestTubeProps) {
   // Tube geometry in SVG
@@ -78,6 +86,7 @@ export default function ChemicalTestTube({
       className={`relative inline-flex flex-col items-center select-none cursor-pointer transition-transform ${
         isSelected ? "scale-105" : "hover:scale-[1.02]"
       }`}
+      style={isShaking ? { animation: "tubeShake 0.12s ease-in-out infinite" } : undefined}
     >
       <svg
         width={rimWidth + 10}
@@ -86,6 +95,13 @@ export default function ChemicalTestTube({
         className="overflow-visible filter drop-shadow-xl"
       >
         <defs>
+          <style>{`
+            @keyframes tubeShake {
+              0%, 100% { transform: translateX(0) rotate(0deg); }
+              25% { transform: translateX(-4px) rotate(-2.5deg); }
+              75% { transform: translateX(4px) rotate(2.5deg); }
+            }
+          `}</style>
           {/* Glass edge gradients */}
           <linearGradient id="glassWallGrad" x1="0%" y1="0%" x2="100%" y2="0%">
             <stop offset="0%" stopColor="#ffffff" stopOpacity="0.5" />
@@ -222,6 +238,28 @@ export default function ChemicalTestTube({
                   strokeWidth="0.8"
                   strokeOpacity="0.8"
                 />
+
+                {/* Separate Layer / Floating Droplets / Insoluble Globules */}
+                {hasSeparateLayer && currentLiquidHeight >= 15 && (
+                  <g>
+                    {layerType === "ester_droplets" && (
+                      <g>
+                        {/* Floating oily ester globules */}
+                        <ellipse cx={tubeWidth / 2 - 10} cy={liquidTopY + 3} rx={7} ry={2.5} fill="#fef08a" fillOpacity="0.85" stroke="#ca8a04" strokeWidth="0.6" />
+                        <ellipse cx={tubeWidth / 2 + 8} cy={liquidTopY + 2.5} rx={6} ry={2.2} fill="#fef08a" fillOpacity="0.8" stroke="#ca8a04" strokeWidth="0.6" />
+                        <circle cx={tubeWidth / 2 - 12} cy={liquidTopY + 2} r={1.2} fill="#ffffff" fillOpacity="0.9" />
+                        <circle cx={tubeWidth / 2 + 6} cy={liquidTopY + 1.8} r={1} fill="#ffffff" fillOpacity="0.9" />
+                      </g>
+                    )}
+                    {layerType === "insoluble_globule" && (
+                      <g>
+                        {/* Undissolved oily globule resting in liquid */}
+                        <ellipse cx={tubeWidth / 2} cy={tubeHeight - 32} rx={12} ry={9} fill="#fef08a" fillOpacity="0.85" stroke="#eab308" strokeWidth="1" />
+                        <ellipse cx={tubeWidth / 2 - 3} cy={tubeHeight - 35} rx={4} ry={2.5} fill="#ffffff" fillOpacity="0.8" />
+                      </g>
+                    )}
+                  </g>
+                )}
 
                 {/* Brown Ring Test Layer (if formed at junction) */}
                 {hasBrownRing && currentLiquidHeight >= 35 && (
@@ -507,6 +545,35 @@ export default function ChemicalTestTube({
                 <animate attributeName="opacity" values="0.2;0.7;0" dur="2.2s" begin="0.4s" repeatCount="indefinite" />
                 <animate attributeName="transform" values="translate(0, 0); translate(2, -8)" dur="2.2s" begin="0.4s" repeatCount="indefinite" />
               </path>
+            </g>
+          )}
+
+          {/* Foul Isocyanide Odor Wisps & Stench Cue */}
+          {hasFoulOdor && (
+            <g transform={`translate(${tubeWidth / 2}, 0)`}>
+              <path
+                d="M -6,2 Q -15,-12 -5,-26 Q 5,-40 -2,-52"
+                fill="none"
+                stroke="#84cc16"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeDasharray="4 3"
+              >
+                <animate attributeName="opacity" values="0.2;0.9;0" dur="1.5s" repeatCount="indefinite" />
+                <animate attributeName="transform" values="translate(0, 0); translate(-3, -10)" dur="1.5s" repeatCount="indefinite" />
+              </path>
+              <path
+                d="M 6,2 Q 14,-10 3,-24 Q -7,-38 -1,-50"
+                fill="none"
+                stroke="#a855f7"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeDasharray="3 3"
+              >
+                <animate attributeName="opacity" values="0.3;1;0" dur="1.8s" begin="0.3s" repeatCount="indefinite" />
+                <animate attributeName="transform" values="translate(0, 0); translate(3, -10)" dur="1.8s" begin="0.3s" repeatCount="indefinite" />
+              </path>
+              <text x="-6" y="-38" fontSize="12" fill="#facc15">⚠️</text>
             </g>
           )}
         </g>

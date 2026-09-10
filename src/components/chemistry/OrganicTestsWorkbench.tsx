@@ -27,6 +27,9 @@ import {
   AlertCircle,
   XCircle,
   Check,
+  Snowflake,
+  Activity,
+  Layers,
 } from "lucide-react";
 
 interface OrganicTubeState {
@@ -34,7 +37,14 @@ interface OrganicTubeState {
   label: string;
   hasSample: boolean;
   reagentId?: OrganicReagentId;
+  reagentsAdded: Record<string, number>;
+  lastReagent?: OrganicReagentId;
   isHeatedInWaterBath: boolean;
+  isInIceBath: boolean;
+  wasCooledInIceBath: boolean;
+  isShaking: boolean;
+  hasBeenShaken: boolean;
+  pouredInto?: "water" | "na2co3";
   reactionResult?: OrganicReactionResult;
   litmusPaper?: {
     type: "blue" | "red";
@@ -58,14 +68,28 @@ export default function OrganicTestsWorkbench({
     return ORGANIC_UNKNOWN_POOL[idx];
   }, [sessionSeed]);
 
+  const createFreshTube = (id: number, label: string): OrganicTubeState => ({
+    id,
+    label,
+    hasSample: false,
+    reagentsAdded: {},
+    isHeatedInWaterBath: false,
+    isInIceBath: false,
+    wasCooledInIceBath: false,
+    isShaking: false,
+    hasBeenShaken: false,
+  });
+
   // Student test tubes: fresh tubes are spawned for each test
   const [tubes, setTubes] = useState<OrganicTubeState[]>([
-    { id: 1, label: "Tube A", hasSample: false, isHeatedInWaterBath: false },
-    { id: 2, label: "Tube B", hasSample: false, isHeatedInWaterBath: false },
-    { id: 3, label: "Tube C", hasSample: false, isHeatedInWaterBath: false },
+    createFreshTube(1, "Tube A"),
+    createFreshTube(2, "Tube B"),
+    createFreshTube(3, "Tube C"),
   ]);
   const [activeTubeId, setActiveTubeId] = useState<number>(1);
-  const [isWaterBathBoiling, setIsWaterBathBoiling] = useState<boolean>(true);
+  const [selectedCategory, setSelectedCategory] = useState<
+    "All" | "Carbonyl & Unsaturation" | "Acids & Esters" | "Amines & Diazotisation" | "Alcohols & Phenols"
+  >("All");
 
   // Organic Deduction & Answer Checker State
   const [deductionInput, setDeductionInput] = useState<string>("");
@@ -99,12 +123,7 @@ export default function OrganicTestsWorkbench({
   const handleAddNewTube = () => {
     const nextId = tubes.length > 0 ? Math.max(...tubes.map((t) => t.id)) + 1 : 1;
     const labelLetter = String.fromCharCode(64 + Math.min(nextId, 26));
-    const newTube: OrganicTubeState = {
-      id: nextId,
-      label: `Tube ${labelLetter}`,
-      hasSample: false,
-      isHeatedInWaterBath: false,
-    };
+    const newTube = createFreshTube(nextId, `Tube ${labelLetter}`);
     setTubes((prev) => [...prev, newTube]);
     setActiveTubeId(nextId);
   };
@@ -113,12 +132,7 @@ export default function OrganicTestsWorkbench({
   const handleDeleteActiveTube = () => {
     if (tubes.length <= 1) {
       // Just reset the single tube
-      updateActiveTube(() => ({
-        id: activeTubeId,
-        label: "Tube A",
-        hasSample: false,
-        isHeatedInWaterBath: false,
-      }));
+      updateActiveTube(() => createFreshTube(activeTubeId, "Tube A"));
       return;
     }
     const remaining = tubes.filter((t) => t.id !== activeTubeId);
@@ -130,11 +144,18 @@ export default function OrganicTestsWorkbench({
   const handleAddSample = () => {
     updateActiveTube((tube) => {
       const next = { ...tube, hasSample: true };
-      if (tube.reagentId) {
+      if (tube.lastReagent) {
         next.reactionResult = calculateOrganicReaction(
           unknownCompound,
-          tube.reagentId,
-          tube.isHeatedInWaterBath
+          tube.lastReagent,
+          tube.isHeatedInWaterBath,
+          {
+            allReagents: tube.reagentsAdded,
+            isInIceBath: tube.isInIceBath,
+            wasCooledInIceBath: tube.wasCooledInIceBath,
+            isShaken: tube.hasBeenShaken,
+            pouredInto: tube.pouredInto,
+          }
         );
       }
       return next;
@@ -146,8 +167,18 @@ export default function OrganicTestsWorkbench({
     // Litmus paper test handling
     if (reagentId === "litmus_blue" || reagentId === "litmus_red") {
       const paperType = reagentId === "litmus_blue" ? "blue" : "red";
+      const nextReagents = {
+        ...activeTube.reagentsAdded,
+        [reagentId]: (activeTube.reagentsAdded[reagentId] || 0) + 1,
+      };
       const reaction = activeTube.hasSample
-        ? calculateOrganicReaction(unknownCompound, reagentId, activeTube.isHeatedInWaterBath)
+        ? calculateOrganicReaction(unknownCompound, reagentId, activeTube.isHeatedInWaterBath, {
+            allReagents: nextReagents,
+            isInIceBath: activeTube.isInIceBath,
+            wasCooledInIceBath: activeTube.wasCooledInIceBath,
+            isShaken: activeTube.hasBeenShaken,
+            pouredInto: activeTube.pouredInto,
+          })
         : {
             liquidColor: "transparent",
             liquidOpacity: 0.1,
@@ -165,6 +196,8 @@ export default function OrganicTestsWorkbench({
       updateActiveTube((tube) => ({
         ...tube,
         reagentId,
+        lastReagent: reagentId,
+        reagentsAdded: nextReagents,
         reactionResult: reaction,
         litmusPaper: {
           type: paperType,
@@ -177,8 +210,20 @@ export default function OrganicTestsWorkbench({
 
     // Normal chemical reagent addition
     updateActiveTube((tube) => {
+      const nextReagents = {
+        ...tube.reagentsAdded,
+        [reagentId]: (tube.reagentsAdded[reagentId] || 0) + 1,
+      };
+      const wasCooled = tube.wasCooledInIceBath || tube.isInIceBath;
+
       const result = tube.hasSample
-        ? calculateOrganicReaction(unknownCompound, reagentId, tube.isHeatedInWaterBath)
+        ? calculateOrganicReaction(unknownCompound, reagentId, tube.isHeatedInWaterBath, {
+            allReagents: nextReagents,
+            isInIceBath: tube.isInIceBath,
+            wasCooledInIceBath: wasCooled,
+            isShaken: tube.hasBeenShaken,
+            pouredInto: tube.pouredInto,
+          })
         : {
             liquidColor: "rgba(255,255,255,0.1)",
             liquidOpacity: 0.2,
@@ -189,34 +234,186 @@ export default function OrganicTestsWorkbench({
       return {
         ...tube,
         reagentId,
+        lastReagent: reagentId,
+        reagentsAdded: nextReagents,
         reactionResult: result,
         litmusPaper: undefined,
       };
     });
   };
 
-  // Heat active tube in water bath
+  // Heat active tube in water bath (~90°C)
   const handleToggleWaterBath = () => {
     updateActiveTube((tube) => {
       const nextHeated = !tube.isHeatedInWaterBath;
+      const nextIce = nextHeated ? false : tube.isInIceBath;
       let nextResult = tube.reactionResult;
 
-      if (tube.hasSample && tube.reagentId) {
-        nextResult = calculateOrganicReaction(unknownCompound, tube.reagentId, nextHeated);
+      if (tube.hasSample && tube.lastReagent) {
+        nextResult = calculateOrganicReaction(unknownCompound, tube.lastReagent, nextHeated, {
+          allReagents: tube.reagentsAdded,
+          isInIceBath: nextIce,
+          wasCooledInIceBath: tube.wasCooledInIceBath,
+          isShaken: tube.hasBeenShaken,
+          pouredInto: tube.pouredInto,
+        });
       }
 
       return {
         ...tube,
+        isHeatedInWaterBath: nextHeated,
+        isInIceBath: nextIce,
+        reactionResult: nextResult,
+      };
+    });
+  };
+
+  // Chill active tube in ice bath (0°C–5°C)
+  const handleToggleIceBath = () => {
+    updateActiveTube((tube) => {
+      const nextIce = !tube.isInIceBath;
+      const nextWasCooled = nextIce ? true : tube.wasCooledInIceBath;
+      const nextHeated = nextIce ? false : tube.isHeatedInWaterBath;
+      let nextResult = tube.reactionResult;
+
+      if (tube.hasSample && tube.lastReagent) {
+        nextResult = calculateOrganicReaction(unknownCompound, tube.lastReagent, nextHeated, {
+          allReagents: tube.reagentsAdded,
+          isInIceBath: nextIce,
+          wasCooledInIceBath: nextWasCooled,
+          isShaken: tube.hasBeenShaken,
+          pouredInto: tube.pouredInto,
+        });
+      }
+
+      return {
+        ...tube,
+        isInIceBath: nextIce,
+        wasCooledInIceBath: nextWasCooled,
         isHeatedInWaterBath: nextHeated,
         reactionResult: nextResult,
       };
     });
   };
 
+  // Cool tube back to room temperature
+  const handleCoolToRoomTemp = () => {
+    updateActiveTube((tube) => {
+      let nextResult = tube.reactionResult;
+      if (tube.hasSample && tube.lastReagent) {
+        nextResult = calculateOrganicReaction(unknownCompound, tube.lastReagent, false, {
+          allReagents: tube.reagentsAdded,
+          isInIceBath: false,
+          wasCooledInIceBath: tube.wasCooledInIceBath,
+          isShaken: tube.hasBeenShaken,
+          pouredInto: tube.pouredInto,
+        });
+      }
+
+      return {
+        ...tube,
+        isHeatedInWaterBath: false,
+        isInIceBath: false,
+        reactionResult: nextResult,
+      };
+    });
+  };
+
+  // Shake tube thoroughly (vibration animation and unsaturation color discharge)
+  const handleShakeActiveTube = () => {
+    updateActiveTube((tube) => ({
+      ...tube,
+      isShaking: true,
+      hasBeenShaken: true,
+    }));
+
+    setTimeout(() => {
+      updateActiveTube((tube) => {
+        let nextResult = tube.reactionResult;
+        if (tube.hasSample && tube.lastReagent) {
+          nextResult = calculateOrganicReaction(
+            unknownCompound,
+            tube.lastReagent,
+            tube.isHeatedInWaterBath,
+            {
+              allReagents: tube.reagentsAdded,
+              isInIceBath: tube.isInIceBath,
+              wasCooledInIceBath: tube.wasCooledInIceBath,
+              isShaken: true,
+              pouredInto: tube.pouredInto,
+            }
+          );
+        }
+        return {
+          ...tube,
+          isShaking: false,
+          hasBeenShaken: true,
+          reactionResult: nextResult,
+        };
+      });
+    }, 1200);
+  };
+
+  // Pour cooled contents into container (for esterification confirmation)
+  const handlePourInto = (destination: "water" | "na2co3") => {
+    updateActiveTube((tube) => {
+      const nextResult = tube.hasSample && tube.lastReagent
+        ? calculateOrganicReaction(
+            unknownCompound,
+            tube.lastReagent,
+            tube.isHeatedInWaterBath,
+            {
+              allReagents: tube.reagentsAdded,
+              isInIceBath: tube.isInIceBath,
+              wasCooledInIceBath: tube.wasCooledInIceBath,
+              isShaken: tube.hasBeenShaken,
+              pouredInto: destination,
+            }
+          )
+        : tube.reactionResult;
+
+      return {
+        ...tube,
+        pouredInto: destination,
+        reactionResult: nextResult,
+      };
+    });
+  };
+
   // Compute fill percentage for active tube
-  const fillPercentage =
+  const reagentCount = Object.values(activeTube.reagentsAdded || {}).reduce((a, b) => a + b, 0);
+  const fillPercentage = Math.min(
     (activeTube.hasSample ? 25 : 0) +
-    (activeTube.reagentId && !activeTube.litmusPaper ? 30 : 0);
+      reagentCount * 18 +
+      (activeTube.pouredInto ? 20 : 0),
+    90
+  );
+
+  // Filtered reagents based on selected category
+  const filteredReagents = useMemo(() => {
+    if (selectedCategory === "All") return ORGANIC_REAGENTS;
+    if (selectedCategory === "Carbonyl & Unsaturation") {
+      return ORGANIC_REAGENTS.filter((r) =>
+        ["2_4_dnp", "tollens", "fehlings", "iodoform", "ccl4", "bromine_water"].includes(r.id)
+      );
+    }
+    if (selectedCategory === "Acids & Esters") {
+      return ORGANIC_REAGENTS.filter((r) =>
+        ["nahco3", "neutral_fecl3", "ethanol", "conc_h2so4_org"].includes(r.id)
+      );
+    }
+    if (selectedCategory === "Amines & Diazotisation") {
+      return ORGANIC_REAGENTS.filter((r) =>
+        ["dil_hcl_org", "nano2_sol", "beta_naphthol_alkaline", "chcl3", "alcoholic_koh"].includes(r.id)
+      );
+    }
+    if (selectedCategory === "Alcohols & Phenols") {
+      return ORGANIC_REAGENTS.filter((r) =>
+        ["lucas", "ceric_ammonium_nitrate", "litmus_blue", "litmus_red", "naoh_sol"].includes(r.id)
+      );
+    }
+    return ORGANIC_REAGENTS;
+  }, [selectedCategory]);
 
   return (
     <div className="space-y-6">
@@ -367,27 +564,38 @@ export default function OrganicTestsWorkbench({
                   hasEffervescence={activeTube.reactionResult?.hasEffervescence}
                   bubbleRate={7}
                   isHeating={activeTube.isHeatedInWaterBath}
-                  hasDrySolid={activeTube.hasSample && unknownCompound.physicalState === "crystalline_solid" && !activeTube.reagentId}
+                  hasDrySolid={activeTube.hasSample && unknownCompound.physicalState === "crystalline_solid" && !activeTube.lastReagent}
                   drySolidColor={unknownCompound.color}
                   litmusPaper={activeTube.litmusPaper}
+                  isShaking={activeTube.isShaking}
+                  hasSeparateLayer={activeTube.reactionResult?.hasSeparateLayer}
+                  layerType={activeTube.reactionResult?.layerType}
+                  hasFoulOdor={activeTube.reactionResult?.hasFoulOdorWarning}
                   tubeLabel={`${activeTube.label} (Active)`}
                   isSelected={true}
                 />
               </div>
 
-              {/* Water Bath & Tube Controls */}
-              <div className="flex-1 space-y-3 w-full max-w-xs">
-                <div className="text-[11px] font-mono text-zinc-400 uppercase font-bold">
-                  Apparatus Operations
+              {/* Apparatus Operations */}
+              <div className="flex-1 space-y-2.5 w-full max-w-xs">
+                <div className="text-[11px] font-mono text-zinc-400 uppercase font-bold flex items-center justify-between">
+                  <span>Apparatus Operations</span>
+                  <span className="text-[10px] text-zinc-500 font-normal">
+                    {activeTube.isHeatedInWaterBath
+                      ? "Hot (~90°C)"
+                      : activeTube.isInIceBath
+                      ? "Ice Cold (<5°C)"
+                      : "Room Temp (~25°C)"}
+                  </span>
                 </div>
 
                 {/* Hot Water Bath Station Toggle */}
                 <button
                   type="button"
                   onClick={handleToggleWaterBath}
-                  className={`w-full py-2.5 px-3 text-xs font-mono rounded-xl border transition flex items-center justify-between active:scale-95 ${
+                  className={`w-full py-2 px-3 text-xs font-mono rounded-xl border transition flex items-center justify-between active:scale-95 ${
                     activeTube.isHeatedInWaterBath
-                      ? "bg-rose-600 border-rose-500 text-white animate-pulse"
+                      ? "bg-rose-600 border-rose-500 text-white animate-pulse shadow-lg shadow-rose-900/40"
                       : "bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border-zinc-700"
                   }`}
                 >
@@ -396,23 +604,90 @@ export default function OrganicTestsWorkbench({
                     <span>
                       {activeTube.isHeatedInWaterBath
                         ? "Remove from Water Bath"
-                        : "Immerse in Boiling Water Bath"}
+                        : "Boiling Water Bath (~90°C)"}
                     </span>
                   </span>
-                  <span className="text-[10px]">
-                    {activeTube.isHeatedInWaterBath ? "IN BATH" : "Cold"}
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-black/30 font-bold">
+                    {activeTube.isHeatedInWaterBath ? "IN BATH" : "Off"}
                   </span>
                 </button>
 
-                <div className="p-2.5 bg-zinc-900 border border-zinc-800 rounded-xl text-[11px] font-mono text-zinc-400 leading-relaxed">
-                  Water Bath: <span className="text-emerald-400 font-bold">~85°C–90°C</span>. Essential for Tollens&apos; silver mirror, Fehling&apos;s reduction, and esterification reactions.
+                {/* Ice Bath Station Toggle (0°C–5°C) */}
+                <button
+                  type="button"
+                  onClick={handleToggleIceBath}
+                  className={`w-full py-2 px-3 text-xs font-mono rounded-xl border transition flex items-center justify-between active:scale-95 ${
+                    activeTube.isInIceBath
+                      ? "bg-cyan-600 border-cyan-400 text-white shadow-lg shadow-cyan-900/40"
+                      : "bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border-zinc-700"
+                  }`}
+                >
+                  <span className="flex items-center gap-2">
+                    <Snowflake className="w-4 h-4 text-cyan-300" />
+                    <span>
+                      {activeTube.isInIceBath
+                        ? "Remove from Ice Bath"
+                        : "Ice Bath (0°C–5°C)"}
+                    </span>
+                  </span>
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-black/30 font-bold">
+                    {activeTube.isInIceBath ? "CHILLING" : "Off"}
+                  </span>
+                </button>
+
+                {/* Cool to Room Temp (when heated or iced) */}
+                {(activeTube.isHeatedInWaterBath || activeTube.isInIceBath) && (
+                  <button
+                    type="button"
+                    onClick={handleCoolToRoomTemp}
+                    className="w-full py-1.5 px-3 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 text-xs font-mono rounded-xl border border-zinc-700 flex items-center justify-center gap-1.5 transition"
+                  >
+                    <span>Cool Tube to Room Temperature</span>
+                  </button>
+                )}
+
+                {/* Shake Tube Thoroughly (Unsaturation test / Mixing) */}
+                <button
+                  type="button"
+                  onClick={handleShakeActiveTube}
+                  disabled={activeTube.isShaking || (!activeTube.hasSample && Object.keys(activeTube.reagentsAdded).length === 0)}
+                  className={`w-full py-2 px-3 text-xs font-mono rounded-xl border transition flex items-center justify-center gap-2 active:scale-95 ${
+                    activeTube.isShaking
+                      ? "bg-amber-600 text-white border-amber-500 animate-bounce"
+                      : "bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border-zinc-700"
+                  }`}
+                >
+                  <Activity className={`w-3.5 h-3.5 text-amber-400 ${activeTube.isShaking ? "animate-spin" : ""}`} />
+                  <span>{activeTube.isShaking ? "Shaking Vigorously..." : "Shake Tube Thoroughly"}</span>
+                </button>
+
+                {/* Pour Out Actions (for Esterification) */}
+                <div className="grid grid-cols-2 gap-1.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => handlePourInto("water")}
+                    className="p-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 text-[10px] font-mono rounded-lg border border-zinc-800 hover:border-zinc-700 flex flex-col items-center text-center gap-1 transition"
+                    title="Pour tube contents into cold water to observe fruity ester layer/smell"
+                  >
+                    <Layers className="w-3.5 h-3.5 text-cyan-400" />
+                    <span>Pour into Water</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handlePourInto("na2co3")}
+                    className="p-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 text-[10px] font-mono rounded-lg border border-zinc-800 hover:border-zinc-700 flex flex-col items-center text-center gap-1 transition"
+                    title="Pour into 5% Na2CO3 to neutralize acid and detect ester layer"
+                  >
+                    <FlaskConical className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Pour into Na₂CO₃</span>
+                  </button>
                 </div>
 
                 {/* Clean / Delete Tube */}
                 <button
                   type="button"
                   onClick={handleDeleteActiveTube}
-                  className="w-full py-2 px-3 bg-zinc-900 hover:bg-rose-950/60 hover:text-rose-300 text-zinc-400 text-xs font-mono rounded-lg border border-zinc-800 flex items-center justify-center gap-1.5 transition"
+                  className="w-full py-1.5 px-3 bg-zinc-900/80 hover:bg-rose-950/60 hover:text-rose-300 text-zinc-400 text-xs font-mono rounded-lg border border-zinc-800/80 flex items-center justify-center gap-1.5 transition"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>Discard {activeTube.label}</span>
@@ -432,8 +707,28 @@ export default function OrganicTestsWorkbench({
                 <span>Diagnostic Reagent Shelf</span>
               </span>
               <span className="text-[10px] font-mono text-zinc-400">
-                Select Reagent
+                {filteredReagents.length} Reagents
               </span>
+            </div>
+
+            {/* Category Filter Bar */}
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {(["All", "Carbonyl & Unsaturation", "Acids & Esters", "Amines & Diazotisation", "Alcohols & Phenols"] as const).map(
+                (cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setSelectedCategory(cat)}
+                    className={`px-2 py-0.5 rounded-lg text-[10px] font-mono transition ${
+                      selectedCategory === cat
+                        ? "bg-emerald-500 text-black font-bold shadow-sm"
+                        : "bg-zinc-900 text-zinc-400 hover:text-white border border-zinc-800"
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                )
+              )}
             </div>
 
             <p className="text-[11px] font-mono text-zinc-400 leading-relaxed">
@@ -442,21 +737,27 @@ export default function OrganicTestsWorkbench({
 
             {/* Reagents Grid */}
             <div className="grid grid-cols-2 gap-2 max-h-80 overflow-y-auto pr-1">
-              {ORGANIC_REAGENTS.map((reagent) => {
-                const isCurrent = activeTube.reagentId === reagent.id;
+              {filteredReagents.map((reagent) => {
+                const isCurrent = activeTube.lastReagent === reagent.id;
+                const timesAdded = activeTube.reagentsAdded[reagent.id] || 0;
                 return (
                   <button
                     key={reagent.id}
                     type="button"
                     onClick={() => handleAddReagent(reagent.id)}
-                    className={`p-2.5 rounded-xl border text-left font-mono transition flex flex-col justify-between gap-1 ${
+                    className={`p-2.5 rounded-xl border text-left font-mono transition flex flex-col justify-between gap-1 relative ${
                       isCurrent
                         ? "bg-emerald-950/50 border-emerald-500 text-white shadow-md scale-[1.01]"
                         : "bg-zinc-900/80 border-zinc-800 text-zinc-300 hover:bg-zinc-800 hover:border-zinc-700"
                     }`}
                   >
-                    <div className="text-xs font-bold leading-tight truncate">
-                      {reagent.commonLabel}
+                    <div className="text-xs font-bold leading-tight truncate flex items-center justify-between">
+                      <span className="truncate">{reagent.commonLabel}</span>
+                      {timesAdded > 0 && (
+                        <span className="ml-1 text-[9px] px-1 py-0.2 rounded bg-emerald-500/20 text-emerald-300 font-bold">
+                          ×{timesAdded}
+                        </span>
+                      )}
                     </div>
                     <div className="text-[9px] text-zinc-400 truncate">
                       {reagent.name}
@@ -623,7 +924,7 @@ export default function OrganicTestsWorkbench({
         tableName="Organic Analysis Student Observation & Inference Sheet"
         initialColumns={["Test / Reagent Added", "Observation (Precipitate / Color / Mirror / Gas)", "Inference"]}
         initialRows={5}
-        hintText="Record your manual observations (2,4-DNP, Tollens, Fehling, Iodoform, NaHCO3, Litmus, etc.) and deduced functional group."
+        hintText="Record your manual observations (Unsaturation, 2,4-DNP, Tollens, Fehling, Iodoform, NaHCO3, Esterification, Carbylamine, Diazotisation, NaOH solubility, Litmus, etc.) and deduced functional group."
       />
     </div>
   );
