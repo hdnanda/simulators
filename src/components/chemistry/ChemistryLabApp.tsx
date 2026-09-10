@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { SectionId } from "./chemistryData";
 import SaltAnalysisWorkbench from "./SaltAnalysisWorkbench";
 import RedoxTitrationWorkbench from "./RedoxTitrationWorkbench";
@@ -57,17 +57,44 @@ export default function ChemistryLabApp({ onSwitchToPhysics }: ChemistryLabAppPr
   const [activeSection, setActiveSection] = useState<SectionId>("salt_analysis");
 
   // Independent session seeds for each section (silent randomization)
+  // salt_analysis starts at 100 (even), immediately giving Lead Acetate on first visit
   const [sessionSeeds, setSessionSeeds] = useState<Record<SectionId, number>>({
-    salt_analysis: 101,
+    salt_analysis: 100,
     redox_titration: 202,
     organic_tests: 303,
   });
 
+  // Track session counter across browser page refreshes
+  useEffect(() => {
+    try {
+      const stored = sessionStorage.getItem("chem_salt_seed");
+      if (stored !== null) {
+        const next = (parseInt(stored, 10) + 1) || 100;
+        sessionStorage.setItem("chem_salt_seed", next.toString());
+        setSessionSeeds((prev) => ({ ...prev, salt_analysis: next }));
+      } else {
+        sessionStorage.setItem("chem_salt_seed", "100");
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
   const handleResetActiveSection = () => {
-    setSessionSeeds((prev) => ({
-      ...prev,
-      [activeSection]: Math.floor(Math.random() * 900000) + 100000,
-    }));
+    setSessionSeeds((prev) => {
+      const nextVal = prev[activeSection] + 1;
+      if (typeof window !== "undefined" && activeSection === "salt_analysis") {
+        try {
+          sessionStorage.setItem("chem_salt_seed", nextVal.toString());
+        } catch {
+          // ignore
+        }
+      }
+      return {
+        ...prev,
+        [activeSection]: nextVal,
+      };
+    });
   };
 
   return (

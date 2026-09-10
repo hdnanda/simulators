@@ -12,6 +12,7 @@ export interface ChemicalTestTubeProps {
   hasBrownRing?: boolean;
   hasEffervescence?: boolean;
   bubbleRate?: number; // 1 to 10
+  hasVapor?: boolean;
   isHeating?: boolean;
   hasDrySolid?: boolean;
   drySolidColor?: string;
@@ -35,6 +36,7 @@ export default function ChemicalTestTube({
   hasBrownRing = false,
   hasEffervescence = false,
   bubbleRate = 5,
+  hasVapor = false,
   isHeating = false,
   hasDrySolid = false,
   drySolidColor = "#ffffff",
@@ -305,10 +307,22 @@ export default function ChemicalTestTube({
                           fill={precipitateColor}
                           fillOpacity="0.95"
                         />
-                        {/* Shimmer flecks for golden spangles/crystals */}
-                        <polygon points="12,185 14,182 16,185 14,188" fill="#ffffff" fillOpacity="0.8" />
-                        <polygon points="28,188 30,185 32,188 30,191" fill="#ffffff" fillOpacity="0.8" />
-                        <polygon points="38,183 40,180 42,183 40,186" fill="#ffffff" fillOpacity="0.8" />
+                        {/* Shimmer flecks for golden rain / spangles / crystals */}
+                        <polygon points="12,185 14,182 16,185 14,188" fill="#fef08a" fillOpacity="0.9">
+                          <animate attributeName="opacity" values="0.4;1;0.4" dur="0.8s" repeatCount="indefinite" />
+                        </polygon>
+                        <polygon points="28,188 30,185 32,188 30,191" fill="#fef08a" fillOpacity="0.95">
+                          <animate attributeName="opacity" values="0.9;0.3;0.9" dur="1s" repeatCount="indefinite" />
+                        </polygon>
+                        <polygon points="38,183 40,180 42,183 40,186" fill="#fef08a" fillOpacity="0.9">
+                          <animate attributeName="opacity" values="0.3;1;0.3" dur="0.9s" repeatCount="indefinite" />
+                        </polygon>
+                        <circle cx="20" cy="180" r="1.2" fill="#ffffff" fillOpacity="0.9">
+                          <animate attributeName="opacity" values="0.2;1;0.2" dur="0.6s" repeatCount="indefinite" />
+                        </circle>
+                        <circle cx="34" cy="178" r="1.2" fill="#ffffff" fillOpacity="0.9">
+                          <animate attributeName="opacity" values="1;0.2;1" dur="0.7s" repeatCount="indefinite" />
+                        </circle>
                       </g>
                     )}
                   </g>
@@ -469,6 +483,32 @@ export default function ChemicalTestTube({
             strokeOpacity="0.45"
             strokeLinecap="round"
           />
+
+          {/* Faint Rising Vapor Wisps (e.g. vinegar smell from acetate) */}
+          {hasVapor && (
+            <g transform={`translate(${tubeWidth / 2}, 0)`}>
+              <path
+                d="M -5,4 Q -12,-12 -4,-24 Q 4,-36 0,-48"
+                fill="none"
+                stroke="#e2e8f0"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+              >
+                <animate attributeName="opacity" values="0.1;0.65;0" dur="1.8s" repeatCount="indefinite" />
+                <animate attributeName="transform" values="translate(0, 0); translate(-2, -8)" dur="1.8s" repeatCount="indefinite" />
+              </path>
+              <path
+                d="M 4,4 Q 10,-10 2,-22 Q -6,-34 -2,-45"
+                fill="none"
+                stroke="#e2e8f0"
+                strokeWidth="1.4"
+                strokeLinecap="round"
+              >
+                <animate attributeName="opacity" values="0.2;0.7;0" dur="2.2s" begin="0.4s" repeatCount="indefinite" />
+                <animate attributeName="transform" values="translate(0, 0); translate(2, -8)" dur="2.2s" begin="0.4s" repeatCount="indefinite" />
+              </path>
+            </g>
+          )}
         </g>
       </svg>
 

@@ -13,14 +13,16 @@ export type CationId =
   | "Sr2+"
   | "Al3+"
   | "Zn2+"
-  | "Mg2+";
+  | "Mg2+"
+  | "Pb2+";
 
 export type AnionId =
   | "CO3_2-"
   | "Cl-"
   | "Br-"
   | "NO3-"
-  | "SO4_2-";
+  | "SO4_2-"
+  | "CH3COO-";
 
 export interface SaltDefinition {
   id: string;
@@ -410,7 +412,137 @@ export const SALT_DATABASE: SaltDefinition[] = [
     solubilityInDilHcl: "very_soluble",
     solutionColor: "rgba(255, 255, 255, 0.08)",
   },
+  // 12. SrCO3
+  {
+    id: "SrCO3",
+    cation: "Sr2+",
+    anion: "CO3_2-",
+    formula: "SrCO3",
+    group: "V",
+    osSolvent: "dil_hcl",
+    appearance: {
+      color: "#ffffff",
+      texture: "fine_powder",
+      description: "White crystalline/amorphous solid powder, completely odourless.",
+      odour: "Odourless",
+    },
+    flameTest: {
+      colorDirect: "#e11d48",
+      colorCobalt: "#be123c",
+      description:
+        "Intense, radiant crimson-red flame coloration; persists vividly through cobalt blue glass as purple-red.",
+      hasFlameTest: true,
+    },
+    dryHeating: {
+      residueHot: "Infusible white",
+      residueCold: "White",
+      decrepitation: false,
+      sublimation: false,
+      sensoryDescription:
+        "Does not melt; glows faintly in the flame, leaving an infusible white residue.",
+    },
+    solubilityInWater: "insoluble",
+    solubilityInDilHcl: "very_soluble",
+    solutionColor: "rgba(255, 255, 255, 0.08)",
+  },
+  // 13. Pb(CH3COO)2
+  {
+    id: "PbCH3COO2",
+    cation: "Pb2+",
+    anion: "CH3COO-",
+    formula: "Pb(CH3COO)2",
+    group: "I",
+    osSolvent: "water",
+    appearance: {
+      color: "#ffffff",
+      texture: "crystalline",
+      description: "White crystalline solid with a faint sweetish / vinegar-like nuance.",
+      odour: "Faint sweetish, faint vinegar-like note",
+    },
+    flameTest: {
+      colorDirect: "#38bdf8",
+      colorCobalt: "transparent",
+      description: "No characteristic flame coloration (dull pale bluish-grey flicker only).",
+      hasFlameTest: false,
+    },
+    dryHeating: {
+      residueHot: "Yellowish brown / Yellow",
+      residueCold: "Yellow",
+      decrepitation: false,
+      sublimation: false,
+      sensoryDescription:
+        "Melts into a liquid and decomposes with evolution of an inflammable burning odour and faint vinegar fumes, leaving a yellow residue that fuses into the glass.",
+    },
+    solubilityInWater: "very_soluble",
+    solubilityInDilHcl: "very_soluble",
+    solutionColor: "rgba(255, 255, 255, 0.08)",
+  },
 ];
+
+/**
+ * Salt selection frequency weights.
+ * Ammonium-based compounds are kept low-frequency (~4.8% combined chance)
+ * to prioritize the more complex, lengthier qualitative procedures:
+ * Lead (Pb²⁺), Strontium (Sr²⁺), Barium (Ba²⁺), Nitrate (NO₃⁻), Acetate (CH₃COO⁻), etc.
+ */
+export const SALT_WEIGHTS: Record<string, number> = {
+  // Ammonium compounds (low frequency)
+  NH4Cl: 1,
+  NH4Br: 1,
+  NH42CO3: 1,
+
+  // Intermediate salts
+  ZnSO4: 4,
+  MgSO4: 4,
+  MgCO3: 4,
+
+  // Complex multivalent & flame salts
+  CaCO3: 6,
+  BaCl2: 6,
+  SrCl2: 6,
+  Al2SO43: 6,
+
+  // Highly rich, lengthier analytical compounds (Pb, Sr, Ba with complex radicals)
+  SrCO3: 8,
+  BaNO32: 8,
+  PbCH3COO2: 8,
+};
+
+// Precomputed weighted lookup array
+export const WEIGHTED_SALT_IDS: string[] = (() => {
+  const list: string[] = [];
+  for (const salt of SALT_DATABASE) {
+    const weight = SALT_WEIGHTS[salt.id] ?? 3;
+    for (let i = 0; i < weight; i++) {
+      list.push(salt.id);
+    }
+  }
+  return list;
+})();
+
+/**
+ * Deterministically select an unknown salt from a session seed.
+ * User requirement: Guaranteed to return the Lead compound Pb(CH3COO)2 every 2 salts
+ * (i.e. every alternate salt session: seeds where s % 2 === 0).
+ * On the other alternate rolls (s % 2 === 1), it samples from the remaining salts
+ * (Sr, Ba, Al, Ca, Zn, Mg, etc.).
+ */
+export function getUnknownSaltFromSeed(seed: number): SaltDefinition {
+  const s = Math.abs(seed);
+
+  // Every 2 salts: guaranteed Lead Acetate Pb(CH3COO)2
+  if (s % 2 === 0) {
+    const leadSalt = SALT_DATABASE.find((salt) => salt.id === "PbCH3COO2");
+    if (leadSalt) return leadSalt;
+  }
+
+  // On other alternate rolls, select from the non-lead salts
+  const nonLeadSalts = WEIGHTED_SALT_IDS.filter((id) => id !== "PbCH3COO2");
+  const hash = Math.imul(s, 2654435761);
+  const positiveHash = Math.abs(hash ^ (hash >>> 16));
+  const selectedId = nonLeadSalts[positiveHash % nonLeadSalts.length];
+  return SALT_DATABASE.find((salt) => salt.id === selectedId) || SALT_DATABASE[0];
+}
 
 export type SaltReagentId =
   | "distilled_water"
@@ -436,7 +568,10 @@ export type SaltReagentId =
   | "litmus_lake"
   | "nessler"
   | "chromyl_reagents"
-  | "cl2_water_ccl4";
+  | "cl2_water_ccl4"
+  | "ki"
+  | "neutral_fecl3"
+  | "ethanol";
 
 export interface ReagentInfo {
   id: SaltReagentId;
@@ -463,6 +598,9 @@ export const SALT_REAGENTS: ReagentInfo[] = [
   { id: "na2hpo4", name: "Disodium Hydrogen Phosphate", formula: "Na₂HPO₄ (aq)", category: "Group Reagents", color: "#f8fafc" },
 
   // Confirmatory Reagents
+  { id: "ki", name: "Potassium Iodide Solution", formula: "KI (aq)", category: "Confirmatory", color: "#fef08a" },
+  { id: "neutral_fecl3", name: "Neutral Ferric Chloride", formula: "Neutral FeCl₃", category: "Confirmatory", color: "#d97706" },
+  { id: "ethanol", name: "Absolute Ethanol", formula: "C₂H₅OH", category: "Confirmatory", color: "#f8fafc" },
   { id: "k2cro4", name: "Potassium Chromate", formula: "K₂CrO₄ (aq)", category: "Confirmatory", color: "#fde047" },
   { id: "amm_sulphate", name: "Ammonium Sulphate", formula: "(NH₄)₂SO₄ (aq)", category: "Confirmatory", color: "#f8fafc" },
   { id: "amm_oxalate", name: "Ammonium Oxalate", formula: "(NH₄)₂C₂O₄ (aq)", category: "Confirmatory", color: "#f8fafc" },
@@ -482,10 +620,11 @@ export interface WetReactionResult {
   liquidColor: string;
   liquidOpacity: number;
   precipitateColor?: string;
-  precipitateType?: "curdy" | "gelatinous" | "heavy" | "crystalline" | "flocculent" | "fine";
+  precipitateType?: "curdy" | "gelatinous" | "heavy" | "crystalline" | "flocculent" | "fine" | "dense" | "powder" | "milky";
   hasEffervescence: boolean;
   bubbleRate?: number;
   hasBrownRing?: boolean;
+  hasVapor?: boolean;
   sensoryDescription: string;
   dissolvesInExcess?: boolean;
 }
@@ -495,6 +634,7 @@ export interface ReactionOptions {
   isScratched?: boolean;
   allReagents?: Partial<Record<SaltReagentId, number>>;
   limeWaterStage?: number;
+  hasCooled?: boolean;
 }
 
 export function calculateSaltReaction(
@@ -508,6 +648,7 @@ export function calculateSaltReaction(
   const { cation, anion } = salt;
   const solvent = options?.solvent || (hasWater ? "water" : "none");
   const isScratched = options?.isScratched ?? false;
+  const hasCooled = options?.hasCooled ?? false;
   const allReagents: Partial<Record<SaltReagentId, number>> = options?.allReagents || {};
 
   // 1. DISTILLED WATER (SOLVENT ADDITION)
@@ -543,7 +684,19 @@ export function calculateSaltReaction(
           hasEffervescence: true,
           bubbleRate: 8,
           sensoryDescription:
-            "Brisk effervescence of a colourless, odourless gas (turns lime water milky). The solid dissolves completely, producing a crystal-clear, colourless Original Solution (O.S. in dilute HCl).",
+            "Brisk effervescence of a colourless, odourless gas. The solid dissolves completely, producing a crystal-clear, colourless solution.",
+        };
+      }
+      if (cation === "Pb2+") {
+        return {
+          liquidColor: "#ffffff",
+          liquidOpacity: 0.45,
+          precipitateColor: "#ffffff",
+          precipitateType: "heavy",
+          hasEffervescence: false,
+          hasVapor: true,
+          sensoryDescription:
+            "White crystalline solid reacts with dilute HCl forming a dense white precipitate accompanied by a faint penetrating smell of vinegar and faint wisps of vapour.",
         };
       }
       return {
@@ -556,6 +709,38 @@ export function calculateSaltReaction(
     }
 
     // When added to an already prepared solution as Group I Reagent:
+    if (cation === "Pb2+") {
+      if (hasCooled && hasHeated) {
+        return {
+          liquidColor: "rgba(255, 255, 255, 0.08)",
+          liquidOpacity: 0.2,
+          precipitateColor: "#ffffff",
+          precipitateType: "crystalline",
+          hasEffervescence: false,
+          sensoryDescription:
+            "On cooling the boiled solution under cold water, glistening needle-like white crystals separate out from the clear solution and deposit at the bottom.",
+        };
+      }
+      if (hasHeated) {
+        return {
+          liquidColor: "rgba(255, 255, 255, 0.08)",
+          liquidOpacity: 0.2,
+          hasEffervescence: false,
+          sensoryDescription:
+            "The white precipitate dissolves completely upon boiling to yield a crystal-clear, colourless liquid.",
+        };
+      }
+      return {
+        liquidColor: "#ffffff",
+        liquidOpacity: 0.45,
+        precipitateColor: "#ffffff",
+        precipitateType: "heavy",
+        hasEffervescence: false,
+        sensoryDescription:
+          "Immediate formation of a heavy, chalky white precipitate upon adding dilute HCl.",
+      };
+    }
+
     return {
       liquidColor: "rgba(255, 255, 255, 0.08)",
       liquidOpacity: 0.2,
@@ -576,6 +761,16 @@ export function calculateSaltReaction(
           "Rapid, vigorous effervescence of a colourless, odourless gas which turns lime water milky. Test tube feels slightly cool to touch.",
       };
     }
+    if (anion === "CH3COO-") {
+      return {
+        liquidColor: "rgba(255, 255, 255, 0.08)",
+        liquidOpacity: 0.2,
+        hasEffervescence: false,
+        hasVapor: true,
+        sensoryDescription:
+          "A distinct, penetrating vinegar-like smell evolves in the cold without heating, accompanied by faint wisps of vapour.",
+      };
+    }
     return {
       liquidColor: "rgba(255, 255, 255, 0.08)",
       liquidOpacity: 0.2,
@@ -587,6 +782,36 @@ export function calculateSaltReaction(
 
   // 4. CONCENTRATED SULPHURIC ACID (conc_h2so4)
   if (reagentId === "conc_h2so4") {
+    if (anion === "CH3COO-") {
+      if ((allReagents["ethanol"] ?? 0) > 0) {
+        if (hasHeated) {
+          return {
+            liquidColor: "rgba(255, 255, 255, 0.15)",
+            liquidOpacity: 0.25,
+            hasEffervescence: false,
+            hasVapor: true,
+            sensoryDescription:
+              "On gentle warming with ethanol and concentrated H₂SO₄, a pleasant, sweet fruity fragrance (reminiscent of fruit drops) is distinctly perceived.",
+          };
+        }
+        return {
+          liquidColor: "rgba(255, 255, 255, 0.1)",
+          liquidOpacity: 0.2,
+          hasEffervescence: false,
+          hasVapor: true,
+          sensoryDescription:
+            "Concentrated H₂SO₄ added to the ethanol mixture; gentle warming over the flame is required to release the sweet fruity ester odour.",
+        };
+      }
+      return {
+        liquidColor: "rgba(255, 255, 255, 0.08)",
+        liquidOpacity: 0.2,
+        hasEffervescence: false,
+        hasVapor: true,
+        sensoryDescription:
+          "A sharp, penetrating vinegar-like odour evolves with faint misty vapours, intensifying distinctly upon warming.",
+      };
+    }
     if (anion === "Cl-") {
       return {
         liquidColor: "rgba(255, 255, 255, 0.08)",
@@ -699,6 +924,27 @@ export function calculateSaltReaction(
       };
     }
 
+    // Pb²⁺ + NaOH: forms white ppt soluble in excess NaOH
+    if (cation === "Pb2+") {
+      if (dropCount <= 2) {
+        return {
+          liquidColor: "#ffffff",
+          liquidOpacity: 0.4,
+          precipitateColor: "#ffffff",
+          precipitateType: "heavy",
+          hasEffervescence: false,
+          sensoryDescription: "A chalky white precipitate forms upon initial addition of NaOH.",
+        };
+      }
+      return {
+        liquidColor: "rgba(255, 255, 255, 0.08)",
+        liquidOpacity: 0.2,
+        hasEffervescence: false,
+        sensoryDescription:
+          "The white precipitate dissolves completely upon adding excess NaOH to form a clear, colourless solution.",
+      };
+    }
+
     return {
       liquidColor: "rgba(255, 255, 255, 0.08)",
       liquidOpacity: 0.2,
@@ -742,6 +988,17 @@ export function calculateSaltReaction(
 
   // 8. AMMONIUM HYDROXIDE (nh4oh) - Group III Reagent
   if (reagentId === "nh4oh") {
+    if (cation === "Pb2+") {
+      return {
+        liquidColor: "#ffffff",
+        liquidOpacity: 0.4,
+        precipitateColor: "#ffffff",
+        precipitateType: "heavy",
+        hasEffervescence: false,
+        sensoryDescription:
+          "A chalky white precipitate forms, which remains insoluble upon adding excess NH₄OH.",
+      };
+    }
     if (cation === "Al3+") {
       return {
         liquidColor: "#ffffff",
@@ -764,6 +1021,18 @@ export function calculateSaltReaction(
 
   // 9. HYDROGEN SULPHIDE WATER (h2s_water) - Group II / Group IV
   if (reagentId === "h2s_water") {
+    if (cation === "Pb2+") {
+      return {
+        liquidColor: "#18181b",
+        liquidOpacity: 0.85,
+        precipitateColor: "#09090b",
+        precipitateType: "heavy",
+        hasEffervescence: false,
+        sensoryDescription:
+          "Immediate formation of a dense, heavy black precipitate upon passing H₂S gas.",
+      };
+    }
+
     // In ammoniacal medium (NH4Cl + NH4OH present) -> Group IV
     if ((allReagents["nh4oh"] ?? 0) > 0 || (allReagents["nh4cl_solid"] ?? 0) > 0) {
       if (cation === "Zn2+") {
@@ -849,8 +1118,28 @@ export function calculateSaltReaction(
     };
   }
 
-  // 12. POTASSIUM CHROMATE (k2cro4) - Group V Confirmatory
+  // 12. POTASSIUM CHROMATE (k2cro4) - Group V / Pb²⁺ Confirmatory
   if (reagentId === "k2cro4") {
+    if (cation === "Pb2+") {
+      if ((allReagents["naoh"] ?? 0) > 0) {
+        return {
+          liquidColor: "rgba(250, 204, 21, 0.4)",
+          liquidOpacity: 0.4,
+          hasEffervescence: false,
+          sensoryDescription:
+            "The yellow precipitate dissolves completely in excess sodium hydroxide solution to yield a clear yellow liquid.",
+        };
+      }
+      return {
+        liquidColor: "#facc15",
+        liquidOpacity: 0.85,
+        precipitateColor: "#facc15",
+        precipitateType: "heavy",
+        hasEffervescence: false,
+        sensoryDescription:
+          "Immediate formation of a bright canary-yellow precipitate. The precipitate is insoluble in dilute acetic acid.",
+      };
+    }
     if (cation === "Ba2+") {
       return {
         liquidColor: "#facc15",
@@ -1135,6 +1424,119 @@ export function calculateSaltReaction(
       hasEffervescence: false,
       sensoryDescription:
         "Dilute acetic acid added to acidify the solution.",
+    };
+  }
+
+  // 25. POTASSIUM IODIDE (ki) - Confirmatory for Pb²⁺
+  if (reagentId === "ki") {
+    if (cation === "Pb2+") {
+      if (hasCooled && hasHeated) {
+        return {
+          liquidColor: "rgba(254, 240, 138, 0.3)",
+          liquidOpacity: 0.4,
+          precipitateColor: "#f59e0b",
+          precipitateType: "crystalline",
+          hasEffervescence: false,
+          sensoryDescription:
+            "On cooling the boiled solution under cold tap water, glistening golden spangles separate out, swirling and shimmering through the liquid (golden rain effect).",
+        };
+      }
+      if (hasHeated) {
+        return {
+          liquidColor: "rgba(254, 240, 138, 0.25)",
+          liquidOpacity: 0.25,
+          hasEffervescence: false,
+          sensoryDescription:
+            "Upon boiling, the yellow precipitate dissolves completely, yielding a crystal-clear, colourless liquid.",
+        };
+      }
+      return {
+        liquidColor: "#facc15",
+        liquidOpacity: 0.85,
+        precipitateColor: "#eab308",
+        precipitateType: "heavy",
+        hasEffervescence: false,
+        sensoryDescription:
+          "Immediate formation of a brilliant canary-yellow precipitate.",
+      };
+    }
+    return {
+      liquidColor: "rgba(255, 255, 255, 0.08)",
+      liquidOpacity: 0.2,
+      hasEffervescence: false,
+      sensoryDescription:
+        "No precipitate formed with potassium iodide solution; liquid remains clear.",
+    };
+  }
+
+  // 26. NEUTRAL FERRIC CHLORIDE (neutral_fecl3) - Confirmatory for CH3COO⁻
+  if (reagentId === "neutral_fecl3") {
+    if (anion === "CH3COO-") {
+      if (hasHeated) {
+        return {
+          liquidColor: "#7f1d1d",
+          liquidOpacity: 0.75,
+          precipitateColor: "#7c2d12",
+          precipitateType: "heavy",
+          hasEffervescence: false,
+          sensoryDescription:
+            "On boiling the blood-red solution with water, a reddish-brown precipitate forms, leaving a nearly colourless supernatant.",
+        };
+      }
+      return {
+        liquidColor: "#991b1b",
+        liquidOpacity: 0.85,
+        hasEffervescence: false,
+        sensoryDescription:
+          "An intense, deep blood-red coloration develops immediately upon adding neutral ferric chloride solution.",
+      };
+    }
+    return {
+      liquidColor: "rgba(234, 179, 8, 0.35)",
+      liquidOpacity: 0.35,
+      hasEffervescence: false,
+      sensoryDescription:
+        "No characteristic color change or precipitate; solution takes on the pale yellow-brown tint of ferric chloride.",
+    };
+  }
+
+  // 27. ETHANOL (ethanol) - Ester Test for CH3COO⁻
+  if (reagentId === "ethanol") {
+    if (anion === "CH3COO-") {
+      if ((allReagents["conc_h2so4"] ?? 0) > 0) {
+        if (hasHeated) {
+          return {
+            liquidColor: "rgba(255, 255, 255, 0.15)",
+            liquidOpacity: 0.25,
+            hasEffervescence: false,
+            hasVapor: true,
+            sensoryDescription:
+              "On gentle warming with ethanol and concentrated H₂SO₄, a pleasant, sweet fruity fragrance (reminiscent of fruit drops) is distinctly perceived.",
+          };
+        }
+        return {
+          liquidColor: "rgba(255, 255, 255, 0.1)",
+          liquidOpacity: 0.2,
+          hasEffervescence: false,
+          hasVapor: true,
+          sensoryDescription:
+            "Ethanol and concentrated H₂SO₄ added; warming the test tube gently over the flame is required to release the sweet fruity ester odour.",
+        };
+      }
+      return {
+        liquidColor: "rgba(255, 255, 255, 0.08)",
+        liquidOpacity: 0.2,
+        hasEffervescence: false,
+        sensoryDescription:
+          "Ethanol added to the tube. Concentrated H₂SO₄ and gentle heat are required to trigger esterification.",
+      };
+    }
+    return {
+      liquidColor: "rgba(255, 255, 255, 0.08)",
+      liquidOpacity: 0.2,
+      hasEffervescence: false,
+      sensoryDescription:
+        "No characteristic fruity ester odour detected even on warming.",
     };
   }
 
@@ -1785,6 +2187,18 @@ export const SALT_DETAILS: Record<string, SaltDetailInfo> = {
     cationFormatted: "Mg²⁺ (Magnesium)",
     anionFormatted: "CO₃²⁻ (Carbonate)",
   },
+  SrCO3: {
+    formulaFormatted: "SrCO₃",
+    name: "Strontium Carbonate",
+    cationFormatted: "Sr²⁺ (Strontium)",
+    anionFormatted: "CO₃²⁻ (Carbonate)",
+  },
+  PbCH3COO2: {
+    formulaFormatted: "Pb(CH₃COO)₂",
+    name: "Lead Acetate",
+    cationFormatted: "Pb²⁺ (Lead)",
+    anionFormatted: "CH₃COO⁻ (Acetate)",
+  },
 };
 
 export interface SaltCheckResult {
@@ -1811,11 +2225,16 @@ export function checkSaltAnswer(
     anionFormatted: actualSalt.anion,
   };
 
-  // Known exact aliases for all 11 school pool salts
+  // Known exact aliases for all 13 school pool salts (including common shorthand notations)
   const EXACT_ALIASES: Record<string, string[]> = {
     NH4Cl: ["nh4cl", "ammoniumchloride"],
     NH4Br: ["nh4br", "ammoniumbromide"],
-    NH42CO3: ["nh42co3", "ammoniumcarbonate"],
+    NH42CO3: [
+      "nh42co3",
+      "nh4co3",
+      "(nh4)2co3",
+      "ammoniumcarbonate",
+    ],
     CaCO3: ["caco3", "calciumcarbonate"],
     BaCl2: ["bacl2", "bariumchloride"],
     BaNO32: ["bano32", "ba(no3)2", "bariumnitrate"],
@@ -1823,6 +2242,8 @@ export function checkSaltAnswer(
     Al2SO43: [
       "al2so43",
       "al2(so4)3",
+      "al2so42",
+      "al2(so4)2",
       "aluminiumsulphate",
       "aluminumsulfate",
       "aluminiumsulfate",
@@ -1831,6 +2252,15 @@ export function checkSaltAnswer(
     ZnSO4: ["znso4", "zincsulphate", "zincsulfate"],
     MgSO4: ["mgso4", "magnesiumsulphate", "magnesiumsulfate"],
     MgCO3: ["mgco3", "magnesiumcarbonate"],
+    SrCO3: ["srco3", "strontiumcarbonate"],
+    PbCH3COO2: [
+      "pbch3coo2",
+      "pb(ch3coo)2",
+      "leadacetate",
+      "leadethanoate",
+      "pb(c2h3o2)2",
+      "pbc2h3o22",
+    ],
   };
 
   const aliases = EXACT_ALIASES[actualSalt.id] || [];
@@ -1855,6 +2285,7 @@ export function checkSaltAnswer(
     guessedCation = "Al3+";
   else if (norm.includes("zinc") || norm.startsWith("zn")) guessedCation = "Zn2+";
   else if (norm.includes("magnesium") || norm.startsWith("mg")) guessedCation = "Mg2+";
+  else if (norm.includes("lead") || norm.startsWith("pb")) guessedCation = "Pb2+";
 
   // Identify guessed anion
   let guessedAnion: AnionId | null = null;
@@ -1868,6 +2299,13 @@ export function checkSaltAnswer(
     norm.includes("so4")
   )
     guessedAnion = "SO4_2-";
+  else if (
+    norm.includes("acetate") ||
+    norm.includes("ethanoate") ||
+    norm.includes("ch3coo") ||
+    norm.includes("c2h3o2")
+  )
+    guessedAnion = "CH3COO-";
 
   if (guessedCation === actualSalt.cation && guessedAnion === actualSalt.anion) {
     return {

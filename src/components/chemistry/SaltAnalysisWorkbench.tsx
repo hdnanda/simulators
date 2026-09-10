@@ -11,6 +11,7 @@ import {
   SALT_DETAILS,
   checkSaltAnswer,
   SaltCheckResult,
+  getUnknownSaltFromSeed,
 } from "./chemistryData";
 import ChemicalTestTube from "./ChemicalTestTube";
 import FlameTestView from "./FlameTestView";
@@ -38,6 +39,7 @@ interface TubeState {
   isDissolved: boolean;
   reagentsAdded: Record<SaltReagentId, number>; // reagentId -> drop count
   isHeating: boolean;
+  wasHeated?: boolean;
   isScratched: boolean;
   limeWaterStage: 0 | 1 | 2; // 0=none, 1=milky, 2=cleared
   glassRodFumes?: "none" | "nh4cl_fumes";
@@ -54,10 +56,9 @@ export default function SaltAnalysisWorkbench({
   sessionSeed,
   onResetSession,
 }: SaltAnalysisWorkbenchProps) {
-  // Select unknown salt based on seed (hidden from student, 11 school pool unknowns)
+  // Select unknown salt based on seed (weighted distribution prioritizing Pb, Sr, Ba, NO3, CH3COO, etc.)
   const unknownSalt: SaltDefinition = useMemo(() => {
-    const idx = Math.abs(sessionSeed) % SALT_DATABASE.length;
-    return SALT_DATABASE[idx];
+    return getUnknownSaltFromSeed(sessionSeed);
   }, [sessionSeed]);
 
   // Active tubes in the rack (4 tubes to allow keeping OS in Tube 1 and testing portions in 2, 3, 4)
@@ -170,7 +171,8 @@ export default function SaltAnalysisWorkbench({
       };
 
       const willDissolve =
-        chosenSolvent === "dil_hcl" || unknownSalt.solubilityInWater === "very_soluble";
+        (chosenSolvent === "dil_hcl" && unknownSalt.id !== "PbCH3COO2") ||
+        (chosenSolvent === "water" && unknownSalt.solubilityInWater === "very_soluble");
 
       const result = tube.hasSalt
         ? calculateSaltReaction(
@@ -246,6 +248,7 @@ export default function SaltAnalysisWorkbench({
   const handleToggleHeating = () => {
     updateActiveTube((tube) => {
       const nextHeating = !tube.isHeating;
+      const nextWasHeated = tube.wasHeated || nextHeating;
       let nextResult = tube.reactionResult;
 
       if (tube.hasSalt) {
@@ -276,6 +279,36 @@ export default function SaltAnalysisWorkbench({
       return {
         ...tube,
         isHeating: nextHeating,
+        wasHeated: nextWasHeated,
+        reactionResult: nextResult,
+      };
+    });
+  };
+
+  // Cool tube under running tap water (crucial for PbCl2 recrystallization and PbI2 golden rain)
+  const handleCoolTube = () => {
+    updateActiveTube((tube) => {
+      const nextResult =
+        tube.hasSalt && tube.lastReagent
+          ? calculateSaltReaction(
+              unknownSalt,
+              tube.lastReagent,
+              tube.reagentsAdded[tube.lastReagent] || 1,
+              tube.solvent === "water",
+              false,
+              {
+                solvent: tube.solvent,
+                isScratched: tube.isScratched,
+                allReagents: tube.reagentsAdded,
+                hasCooled: true,
+              }
+            )
+          : tube.reactionResult;
+
+      return {
+        ...tube,
+        isHeating: false,
+        wasHeated: true,
         reactionResult: nextResult,
       };
     });
@@ -410,6 +443,7 @@ export default function SaltAnalysisWorkbench({
       isDissolved: false,
       reagentsAdded: {} as any,
       isHeating: false,
+      wasHeated: false,
       isScratched: false,
       limeWaterStage: 0,
       glassRodFumes: undefined,
@@ -591,6 +625,7 @@ export default function SaltAnalysisWorkbench({
                   hasEffervescence={activeTube.reactionResult?.hasEffervescence}
                   bubbleRate={activeTube.reactionResult?.bubbleRate || 5}
                   hasBrownRing={activeTube.reactionResult?.hasBrownRing}
+                  hasVapor={activeTube.reactionResult?.hasVapor}
                   isHeating={activeTube.isHeating}
                   hasDrySolid={activeTube.hasSalt && !activeTube.isDissolved}
                   drySolidColor={unknownSalt.appearance.color}
@@ -654,6 +689,19 @@ export default function SaltAnalysisWorkbench({
                     <span>{activeTube.isHeating ? "Extinguish Burner Heating" : "Heat over Bunsen Burner"}</span>
                   </span>
                   <span className="text-[10px] font-bold">{activeTube.isHeating ? "HEATING" : "Cold"}</span>
+                </button>
+
+                {/* Cool Tube under Cold Tap Water (reprecipitation / crystallization) */}
+                <button
+                  type="button"
+                  onClick={handleCoolTube}
+                  className="w-full py-1.5 px-3 bg-zinc-900 hover:bg-zinc-800 text-zinc-200 text-xs font-mono rounded-lg border border-zinc-700 flex items-center justify-between transition"
+                >
+                  <span className="flex items-center gap-2">
+                    <Droplet className="w-3.5 h-3.5 text-cyan-400" />
+                    <span>Cool Tube under Cold Tap Water</span>
+                  </span>
+                  <span className="text-[10px] text-cyan-400">Cool</span>
                 </button>
 
                 {/* Scratch Inner Tube Walls (Group V/VI crystallization) */}
