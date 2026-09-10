@@ -42,9 +42,10 @@ interface OrganicTubeState {
   isHeatedInWaterBath: boolean;
   isInIceBath: boolean;
   wasCooledInIceBath: boolean;
+  wasHeatedInWaterBath?: boolean;
   isShaking: boolean;
   hasBeenShaken: boolean;
-  pouredInto?: "water" | "na2co3";
+  pouredInto?: "water" | "na2co3" | "naoh";
   reactionResult?: OrganicReactionResult;
   litmusPaper?: {
     type: "blue" | "red";
@@ -76,6 +77,7 @@ export default function OrganicTestsWorkbench({
     isHeatedInWaterBath: false,
     isInIceBath: false,
     wasCooledInIceBath: false,
+    wasHeatedInWaterBath: false,
     isShaking: false,
     hasBeenShaken: false,
   });
@@ -153,6 +155,7 @@ export default function OrganicTestsWorkbench({
             allReagents: tube.reagentsAdded,
             isInIceBath: tube.isInIceBath,
             wasCooledInIceBath: tube.wasCooledInIceBath,
+            wasHeatedInWaterBath: tube.wasHeatedInWaterBath,
             isShaken: tube.hasBeenShaken,
             pouredInto: tube.pouredInto,
           }
@@ -176,6 +179,7 @@ export default function OrganicTestsWorkbench({
             allReagents: nextReagents,
             isInIceBath: activeTube.isInIceBath,
             wasCooledInIceBath: activeTube.wasCooledInIceBath,
+            wasHeatedInWaterBath: activeTube.wasHeatedInWaterBath,
             isShaken: activeTube.hasBeenShaken,
             pouredInto: activeTube.pouredInto,
           })
@@ -221,6 +225,7 @@ export default function OrganicTestsWorkbench({
             allReagents: nextReagents,
             isInIceBath: tube.isInIceBath,
             wasCooledInIceBath: wasCooled,
+            wasHeatedInWaterBath: tube.wasHeatedInWaterBath,
             isShaken: tube.hasBeenShaken,
             pouredInto: tube.pouredInto,
           })
@@ -246,6 +251,7 @@ export default function OrganicTestsWorkbench({
   const handleToggleWaterBath = () => {
     updateActiveTube((tube) => {
       const nextHeated = !tube.isHeatedInWaterBath;
+      const nextWasHeated = nextHeated ? true : tube.wasHeatedInWaterBath;
       const nextIce = nextHeated ? false : tube.isInIceBath;
       let nextResult = tube.reactionResult;
 
@@ -254,6 +260,7 @@ export default function OrganicTestsWorkbench({
           allReagents: tube.reagentsAdded,
           isInIceBath: nextIce,
           wasCooledInIceBath: tube.wasCooledInIceBath,
+          wasHeatedInWaterBath: nextWasHeated,
           isShaken: tube.hasBeenShaken,
           pouredInto: tube.pouredInto,
         });
@@ -262,6 +269,7 @@ export default function OrganicTestsWorkbench({
       return {
         ...tube,
         isHeatedInWaterBath: nextHeated,
+        wasHeatedInWaterBath: nextWasHeated,
         isInIceBath: nextIce,
         reactionResult: nextResult,
       };
@@ -281,6 +289,7 @@ export default function OrganicTestsWorkbench({
           allReagents: tube.reagentsAdded,
           isInIceBath: nextIce,
           wasCooledInIceBath: nextWasCooled,
+          wasHeatedInWaterBath: tube.wasHeatedInWaterBath,
           isShaken: tube.hasBeenShaken,
           pouredInto: tube.pouredInto,
         });
@@ -305,6 +314,7 @@ export default function OrganicTestsWorkbench({
           allReagents: tube.reagentsAdded,
           isInIceBath: false,
           wasCooledInIceBath: tube.wasCooledInIceBath,
+          wasHeatedInWaterBath: tube.wasHeatedInWaterBath,
           isShaken: tube.hasBeenShaken,
           pouredInto: tube.pouredInto,
         });
@@ -339,6 +349,7 @@ export default function OrganicTestsWorkbench({
               allReagents: tube.reagentsAdded,
               isInIceBath: tube.isInIceBath,
               wasCooledInIceBath: tube.wasCooledInIceBath,
+              wasHeatedInWaterBath: tube.wasHeatedInWaterBath,
               isShaken: true,
               pouredInto: tube.pouredInto,
             }
@@ -354,8 +365,8 @@ export default function OrganicTestsWorkbench({
     }, 1200);
   };
 
-  // Pour cooled contents into container (for esterification confirmation)
-  const handlePourInto = (destination: "water" | "na2co3") => {
+  // Pour cooled contents into container (for esterification confirmation or phthalein dye test)
+  const handlePourInto = (destination: "water" | "na2co3" | "naoh") => {
     updateActiveTube((tube) => {
       const nextResult = tube.hasSample && tube.lastReagent
         ? calculateOrganicReaction(
@@ -366,6 +377,7 @@ export default function OrganicTestsWorkbench({
               allReagents: tube.reagentsAdded,
               isInIceBath: tube.isInIceBath,
               wasCooledInIceBath: tube.wasCooledInIceBath,
+              wasHeatedInWaterBath: tube.wasHeatedInWaterBath,
               isShaken: tube.hasBeenShaken,
               pouredInto: destination,
             }
@@ -409,7 +421,17 @@ export default function OrganicTestsWorkbench({
     }
     if (selectedCategory === "Alcohols & Phenols") {
       return ORGANIC_REAGENTS.filter((r) =>
-        ["lucas", "ceric_ammonium_nitrate", "litmus_blue", "litmus_red", "naoh_sol"].includes(r.id)
+        [
+          "phthalic_anhydride",
+          "conc_h2so4_org",
+          "naoh_sol",
+          "neutral_fecl3",
+          "bromine_water",
+          "lucas",
+          "ceric_ammonium_nitrate",
+          "litmus_blue",
+          "litmus_red",
+        ].includes(r.id)
       );
     }
     return ORGANIC_REAGENTS;
@@ -661,25 +683,46 @@ export default function OrganicTestsWorkbench({
                   <span>{activeTube.isShaking ? "Shaking Vigorously..." : "Shake Tube Thoroughly"}</span>
                 </button>
 
-                {/* Pour Out Actions (for Esterification) */}
-                <div className="grid grid-cols-2 gap-1.5 pt-1">
+                {/* Pour Out Actions (for Esterification & Phthalein Dye Test) */}
+                <div className="grid grid-cols-3 gap-1.5 pt-1">
                   <button
                     type="button"
                     onClick={() => handlePourInto("water")}
-                    className="p-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 text-[10px] font-mono rounded-lg border border-zinc-800 hover:border-zinc-700 flex flex-col items-center text-center gap-1 transition"
+                    className={`p-2 text-[10px] font-mono rounded-lg border flex flex-col items-center text-center gap-1 transition ${
+                      activeTube.pouredInto === "water"
+                        ? "bg-cyan-950/60 border-cyan-500 text-cyan-200"
+                        : "bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border-zinc-800 hover:border-zinc-700"
+                    }`}
                     title="Pour tube contents into cold water to observe fruity ester layer/smell"
                   >
                     <Layers className="w-3.5 h-3.5 text-cyan-400" />
-                    <span>Pour into Water</span>
+                    <span>Into Water</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => handlePourInto("na2co3")}
-                    className="p-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 text-[10px] font-mono rounded-lg border border-zinc-800 hover:border-zinc-700 flex flex-col items-center text-center gap-1 transition"
+                    className={`p-2 text-[10px] font-mono rounded-lg border flex flex-col items-center text-center gap-1 transition ${
+                      activeTube.pouredInto === "na2co3"
+                        ? "bg-emerald-950/60 border-emerald-500 text-emerald-200"
+                        : "bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border-zinc-800 hover:border-zinc-700"
+                    }`}
                     title="Pour into 5% Na2CO3 to neutralize acid and detect ester layer"
                   >
                     <FlaskConical className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>Pour into Na₂CO₃</span>
+                    <span>Into Na₂CO₃</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handlePourInto("naoh")}
+                    className={`p-2 text-[10px] font-mono rounded-lg border flex flex-col items-center text-center gap-1 transition ${
+                      activeTube.pouredInto === "naoh"
+                        ? "bg-rose-950/60 border-rose-500 text-rose-200"
+                        : "bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border-zinc-800 hover:border-zinc-700"
+                    }`}
+                    title="Pour into dilute NaOH solution to observe alkaline phthalein dye color"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-rose-400" />
+                    <span>Into Dil. NaOH</span>
                   </button>
                 </div>
 

@@ -1845,7 +1845,8 @@ export type OrganicReagentId =
   | "alcoholic_koh"
   | "dil_hcl_org"
   | "nano2_sol"
-  | "beta_naphthol_alkaline";
+  | "beta_naphthol_alkaline"
+  | "phthalic_anhydride";
 
 export interface OrganicReagentInfo {
   id: OrganicReagentId;
@@ -1875,6 +1876,7 @@ export const ORGANIC_REAGENTS: OrganicReagentInfo[] = [
   { id: "dil_hcl_org", name: "Dilute Hydrochloric Acid (Dil. HCl)", commonLabel: "Dilute HCl", liquidColor: "#f8fafc" },
   { id: "nano2_sol", name: "Sodium Nitrite Solution (Cold NaNO₂)", commonLabel: "Cold NaNO₂ Soln", liquidColor: "#eff6ff" },
   { id: "beta_naphthol_alkaline", name: "β-Naphthol in Alkaline Solution", commonLabel: "β-Naphthol (Alkaline)", liquidColor: "#fed7aa" },
+  { id: "phthalic_anhydride", name: "Phthalic Anhydride (Solid Powder)", commonLabel: "Phthalic Anhydride", liquidColor: "rgba(244, 244, 245, 0.7)" },
 ];
 
 export interface OrganicReactionResult {
@@ -1900,12 +1902,14 @@ export function calculateOrganicReaction(
     allReagents?: Record<string, number>;
     isInIceBath?: boolean;
     wasCooledInIceBath?: boolean;
+    wasHeatedInWaterBath?: boolean;
     isShaken?: boolean;
-    pouredInto?: "water" | "na2co3";
+    pouredInto?: "water" | "na2co3" | "naoh";
   }
 ): OrganicReactionResult {
   const g = compound.group;
   const hasReagent = (r: OrganicReagentId) => !!(options?.allReagents?.[r] || reagentId === r);
+  const wasHeated = isHeatedInWaterBath || !!options?.wasHeatedInWaterBath;
 
   // 1. UNSATURATION TEST: CCl4 + Bromine Water + Shaking
   if (reagentId === "ccl4") {
@@ -1986,8 +1990,33 @@ export function calculateOrganicReaction(
     };
   }
 
-  // 2. NaOH SOLUBILITY TEST
+  // 2. NaOH SOLUBILITY TEST & DIRECT ALKALI ADDITION
   if (reagentId === "naoh_sol") {
+    if (hasReagent("phthalic_anhydride")) {
+      if (wasHeated) {
+        if (g === "phenol") {
+          return {
+            liquidColor: "#f43f5e",
+            liquidOpacity: 0.9,
+            sensoryDescription:
+              "Upon adding dilute NaOH solution to the fused mixture, the solution immediately turns into an intense, brilliant deep pink / magenta-fuchsia coloration throughout (characteristic phthalein dye formation in alkaline solution).",
+          };
+        }
+        return {
+          liquidColor: "#f8fafc",
+          liquidOpacity: 0.15,
+          sensoryDescription:
+            "Upon adding dilute NaOH solution to the fused mixture, the contents dissolve to form a clear, completely colorless solution with no pink or magenta coloration.",
+        };
+      }
+      return {
+        liquidColor: "#f8fafc",
+        liquidOpacity: 0.2,
+        sensoryDescription:
+          "Added dilute NaOH to unheated phthalic anhydride mixture: Without prior heating in the boiling water bath to fuse reactants, no phthalein condensation occurs; solution remains clear and colorless.",
+      };
+    }
+
     if (compound.isNaohSoluble) {
       return {
         liquidColor: "#f8fafc",
@@ -2007,8 +2036,18 @@ export function calculateOrganicReaction(
     };
   }
 
-  // 3. ESTERIFICATION TEST (Ethanol + Conc. H2SO4 + Heat + Cool + Pour Out)
+  // 3. POUR OUT ACTIONS (Esterification / Phthalein Dye Test)
   if (options?.pouredInto === "water") {
+    if (hasReagent("phthalic_anhydride")) {
+      return {
+        liquidColor: "#f8fafc",
+        liquidOpacity: 0.2,
+        precipitateColor: "#ffffff",
+        precipitateTexture: "powder",
+        sensoryDescription:
+          "Contents poured into water: Phthalic anhydride separates out as an insoluble white solid; no fruity odor or colored indicator dye formed.",
+      };
+    }
     if (g.startsWith("carboxylic_acid")) {
       return {
         liquidColor: "#f8fafc",
@@ -2028,6 +2067,15 @@ export function calculateOrganicReaction(
   }
 
   if (options?.pouredInto === "na2co3") {
+    if (hasReagent("phthalic_anhydride")) {
+      return {
+        liquidColor: "#f8fafc",
+        liquidOpacity: 0.2,
+        hasEffervescence: true,
+        sensoryDescription:
+          "Brisk effervescence from acid neutralization. Dilute sodium carbonate does not develop the intense alkaline phthalein coloration.",
+      };
+    }
     if (g.startsWith("carboxylic_acid")) {
       return {
         liquidColor: "#f8fafc",
@@ -2048,7 +2096,87 @@ export function calculateOrganicReaction(
     };
   }
 
-  if (reagentId === "ethanol" || reagentId === "conc_h2so4_org") {
+  if (options?.pouredInto === "naoh") {
+    if (hasReagent("phthalic_anhydride")) {
+      if (wasHeated) {
+        if (g === "phenol") {
+          return {
+            liquidColor: "#f43f5e",
+            liquidOpacity: 0.9,
+            sensoryDescription:
+              "On pouring the cooled fused mixture into dilute NaOH solution, the solution immediately flashes into an intense, brilliant deep pink / magenta-fuchsia coloration throughout (characteristic alkaline phthalein dye formation).",
+          };
+        }
+        return {
+          liquidColor: "#f8fafc",
+          liquidOpacity: 0.15,
+          sensoryDescription:
+            "On pouring the cooled mixture into dilute NaOH solution, the contents dissolve to form a clear, completely colorless solution with no pink or magenta coloration.",
+        };
+      }
+      return {
+        liquidColor: "#f8fafc",
+        liquidOpacity: 0.2,
+        sensoryDescription:
+          "Without prior heating in the boiling water bath to fuse reactants, no phthalein condensation occurred; the mixture dissolves into a clear, colorless liquid with no pink coloration.",
+      };
+    }
+    if (g === "phenol" || compound.isNaohSoluble) {
+      return {
+        liquidColor: "#f8fafc",
+        liquidOpacity: 0.15,
+        sensoryDescription:
+          "Poured contents into dilute NaOH: The sample dissolves smoothly into a clear, single-phase alkaline solution.",
+      };
+    }
+    return {
+      liquidColor: "#fef08a",
+      liquidOpacity: 0.25,
+      hasSeparateLayer: true,
+      layerType: "insoluble_globule",
+      sensoryDescription:
+        "Poured contents into dilute NaOH: The sample does not dissolve; remains separated as immiscible oily globules.",
+    };
+  }
+
+  // 4. PHTHALEIN DYE TEST: Phthalic Anhydride + Conc. H2SO4 + Water Bath Heat
+  if (reagentId === "phthalic_anhydride" || (reagentId === "conc_h2so4_org" && hasReagent("phthalic_anhydride"))) {
+    const hasAcid = hasReagent("conc_h2so4_org");
+    const hasPhthalic = hasReagent("phthalic_anhydride");
+    if (hasAcid && hasPhthalic) {
+      if (isHeatedInWaterBath) {
+        return {
+          liquidColor: g === "phenol" ? "#fbcfe8" : "#f8fafc",
+          liquidOpacity: 0.4,
+          sensoryDescription:
+            g === "phenol"
+              ? "The sample fuses and melts smoothly with phthalic anhydride in the presence of conc. H₂SO₄ upon heating in the water bath, forming a clear, faint pinkish/amber translucent melt. Cool to room temperature and pour into dilute NaOH (or add 10% NaOH) to observe alkaline indicator color."
+              : "The sample and phthalic anhydride melt in the presence of conc. H₂SO₄ upon heating in the water bath to form a pale translucent liquid melt. Cool to room temperature and pour into dilute NaOH (or add 10% NaOH).",
+        };
+      }
+      return {
+        liquidColor: "#f8fafc",
+        liquidOpacity: 0.25,
+        precipitateColor: "#ffffff",
+        precipitateTexture: "powder",
+        sensoryDescription:
+          "Sample mixed with solid phthalic anhydride powder and concentrated H₂SO₄. Heat the tube in boiling water bath to fuse reactants, then cool and pour into dilute NaOH (or add 10% NaOH).",
+      };
+    }
+    if (hasPhthalic) {
+      return {
+        liquidColor: "#f8fafc",
+        liquidOpacity: 0.2,
+        precipitateColor: "#ffffff",
+        precipitateTexture: "powder",
+        sensoryDescription:
+          "Added solid phthalic anhydride powder to the tube. Add a few drops of concentrated H₂SO₄ as dehydrating catalyst and heat in boiling water bath.",
+      };
+    }
+  }
+
+  // 5. ESTERIFICATION TEST (Ethanol + Conc. H2SO4 + Heat + Cool + Pour Out)
+  if (reagentId === "ethanol" || (reagentId === "conc_h2so4_org" && hasReagent("ethanol"))) {
     const hasBoth = hasReagent("ethanol") && hasReagent("conc_h2so4_org");
     if (hasBoth) {
       if (isHeatedInWaterBath) {
@@ -2073,6 +2201,14 @@ export function calculateOrganicReaction(
         reagentId === "ethanol"
           ? "Added absolute ethanol (~1 mL) to the tube."
           : "Added concentrated H₂SO₄ carefully down the inner tube wall.",
+    };
+  }
+
+  if (reagentId === "conc_h2so4_org") {
+    return {
+      liquidColor: "#f8fafc",
+      liquidOpacity: 0.15,
+      sensoryDescription: "Added concentrated H₂SO₄ carefully down the inner tube wall.",
     };
   }
 
@@ -2703,7 +2839,7 @@ export const ORGANIC_DETAILS: Record<string, OrganicDetailInfo> = {
     groupFormatted: "Phenol (Ar-OH, Phenolic group)",
     name: "Phenol / Carbolic Acid",
     structuralFormula: "C₆H₅OH",
-    confirmatoryTests: "Intense violet-purple coloration with neutral FeCl₃, decolourises bromine water with white crystalline ppt, turns blue litmus red.",
+    confirmatoryTests: "Intense violet-purple coloration with neutral FeCl₃, brilliant pink/magenta-fuchsia coloration in Phthalein dye test (fused with phthalic anhydride + conc. H₂SO₄, then treated with dil. NaOH), decolourises bromine water with white crystalline ppt, and turns blue litmus red.",
   },
   OG9: {
     groupFormatted: "Primary Amine (-NH₂)",
@@ -2777,7 +2913,8 @@ export function checkOrganicAnswer(
     ],
     OG8: [
       "phenol", "phenolic", "phenolicoh", "carbolicacid", "hydroxybenzene",
-      "aroh", "benzenol"
+      "aroh", "benzenol", "phthalein", "phthaleindye", "phthaleindyetest",
+      "phthalicanhydride", "phenolphthalein"
     ],
     OG9: [
       "primaryamine", "1amine", "amine", "amino", "nh2", "aniline",
@@ -2945,7 +3082,12 @@ export function checkOrganicAnswer(
 
   // PHENOL
   if (g === "phenol") {
-    if (norm.includes("phenol") || norm.includes("carbolic")) {
+    if (
+      norm.includes("phenol") ||
+      norm.includes("carbolic") ||
+      norm.includes("phthalein") ||
+      norm.includes("phthalic")
+    ) {
       return {
         status: "correct",
         message: `🎉 Correct! The unknown sample contains the Phenolic (-OH) functional group (${details.name}). Confirmatory observations: ${details.confirmatoryTests}`,
