@@ -2342,3 +2342,314 @@ export function checkSaltAnswer(
   };
 }
 
+// ============================================================================
+// ORGANIC DEDUCTION & ANSWER CHECKER UTILITIES
+// ============================================================================
+
+export interface OrganicDetailInfo {
+  groupFormatted: string;
+  name: string;
+  structuralFormula: string;
+  confirmatoryTests: string;
+}
+
+export const ORGANIC_DETAILS: Record<string, OrganicDetailInfo> = {
+  OG1: {
+    groupFormatted: "Aldehyde (-CHO, Aliphatic)",
+    name: "Aliphatic Aldehyde (e.g. Acetaldehyde / Formaldehyde)",
+    structuralFormula: "R-CHO",
+    confirmatoryTests: "Positive 2,4-DNP (orange ppt), Tollens' silver mirror, and Fehling's red Cu₂O precipitate.",
+  },
+  OG2: {
+    groupFormatted: "Aldehyde (-CHO, Aromatic)",
+    name: "Aromatic Aldehyde (e.g. Benzaldehyde)",
+    structuralFormula: "Ar-CHO (C₆H₅CHO)",
+    confirmatoryTests: "Positive 2,4-DNP (orange ppt), Tollens' silver mirror, negative Fehling's test, pleasant bitter almond odor.",
+  },
+  OG3: {
+    groupFormatted: "Ketone (>C=O, Methyl Ketone)",
+    name: "Methyl Ketone (e.g. Acetone / Propanone)",
+    structuralFormula: "R-CO-CH₃",
+    confirmatoryTests: "Positive 2,4-DNP (orange ppt), negative Tollens', negative Fehling's, positive Iodoform test (canary-yellow CHI₃ ppt).",
+  },
+  OG4: {
+    groupFormatted: "Carboxylic Acid (-COOH, Aliphatic)",
+    name: "Aliphatic Carboxylic Acid (e.g. Acetic Acid / Ethanoic Acid)",
+    structuralFormula: "R-COOH (CH₃COOH)",
+    confirmatoryTests: "Brisk effervescence with 5% NaHCO₃ (CO₂ gas), turns blue litmus paper red, pungent vinegar smell.",
+  },
+  OG5: {
+    groupFormatted: "Carboxylic Acid (-COOH, Aromatic)",
+    name: "Aromatic Carboxylic Acid (e.g. Benzoic Acid)",
+    structuralFormula: "Ar-COOH (C₆H₅COOH)",
+    confirmatoryTests: "Brisk effervescence with 5% NaHCO₃, turns blue litmus red, white crystalline solid flakes/needles.",
+  },
+  OG6: {
+    groupFormatted: "Alcohol (-OH, Primary)",
+    name: "Primary Alcohol (e.g. Ethanol)",
+    structuralFormula: "R-CH₂-OH",
+    confirmatoryTests: "Cherry-red coloration with Ceric Ammonium Nitrate (CAN), neutral to litmus, no turbidity with Lucas reagent at room temperature.",
+  },
+  OG7: {
+    groupFormatted: "Alcohol (-OH, Tertiary)",
+    name: "Tertiary Alcohol (e.g. tert-Butyl Alcohol)",
+    structuralFormula: "R₃C-OH",
+    confirmatoryTests: "Immediate dense white cloudiness/turbidity with Lucas reagent within seconds, positive CAN test.",
+  },
+  OG8: {
+    groupFormatted: "Phenol (Ar-OH, Phenolic group)",
+    name: "Phenol / Carbolic Acid",
+    structuralFormula: "C₆H₅OH",
+    confirmatoryTests: "Intense violet-purple coloration with neutral FeCl₃, decolourises bromine water with white crystalline ppt, turns blue litmus red.",
+  },
+  OG9: {
+    groupFormatted: "Primary Amine (-NH₂)",
+    name: "Primary Amine (e.g. Aniline)",
+    structuralFormula: "R-NH₂ / Ar-NH₂",
+    confirmatoryTests: "Basic to moist red litmus paper (turns blue), distinct fishy amine smell, pale yellow precipitate with bromine water.",
+  },
+};
+
+export interface OrganicCheckResult {
+  status: "correct" | "partial" | "incorrect" | "empty";
+  message: string;
+}
+
+export function checkOrganicAnswer(
+  rawInput: string,
+  actualCompound: OrganicCompoundDefinition
+): OrganicCheckResult {
+  const norm = rawInput.toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (!norm) {
+    return {
+      status: "empty",
+      message: "Please enter a functional group or compound name to verify.",
+    };
+  }
+
+  const details = ORGANIC_DETAILS[actualCompound.id] || {
+    groupFormatted: actualCompound.group,
+    name: actualCompound.id,
+    structuralFormula: "",
+    confirmatoryTests: "",
+  };
+
+  const g = actualCompound.group;
+
+  // Exact / comprehensive aliases for each organic compound
+  const EXACT_ALIASES: Record<string, string[]> = {
+    OG1: [
+      "aliphaticaldehyde", "aldehyde", "aldehydic", "cho", "rcho",
+      "acetaldehyde", "ethanal", "formaldehyde", "methanal"
+    ],
+    OG2: [
+      "aromaticaldehyde", "aldehyde", "aldehydic", "cho", "archo",
+      "benzaldehyde", "benzenecarbaldehyde"
+    ],
+    OG3: [
+      "methylketone", "ketone", "ketonic", "carbonyl", "acetone",
+      "propanone", "dimethylketone", "co"
+    ],
+    OG4: [
+      "aliphaticcarboxylicacid", "carboxylicacid", "carboxylic", "acid", "cooh",
+      "aceticacid", "ethanoicacid", "vinegar"
+    ],
+    OG5: [
+      "aromaticcarboxylicacid", "carboxylicacid", "carboxylic", "acid", "cooh",
+      "benzoicacid", "benzenecarboxylicacid"
+    ],
+    OG6: [
+      "primaryalcohol", "1alcohol", "alcohol", "alcoholic", "oh", "ethanol",
+      "ethylalcohol", "1degreealcohol"
+    ],
+    OG7: [
+      "tertiaryalcohol", "3alcohol", "alcohol", "alcoholic", "oh",
+      "tertbutanol", "tertiarybutanol", "2methylpropan2ol", "3degreealcohol"
+    ],
+    OG8: [
+      "phenol", "phenolic", "phenolicoh", "carbolicacid", "hydroxybenzene",
+      "aroh", "benzenol"
+    ],
+    OG9: [
+      "primaryamine", "1amine", "amine", "amino", "nh2", "aniline",
+      "benzenamine", "aminobenzene", "1degreeamine"
+    ],
+  };
+
+  // 1. Direct exact alias match
+  const aliases = EXACT_ALIASES[actualCompound.id] || [];
+  if (aliases.some((a) => norm === a.replace(/[^a-z0-9]/g, ""))) {
+    return {
+      status: "correct",
+      message: `🎉 Correct! The unknown sample is an ${details.name} (Functional group: ${details.groupFormatted}). Confirmatory observations: ${details.confirmatoryTests}`,
+    };
+  }
+
+  // 2. Intelligent Category Matching & Educational Partial Feedback
+
+  // ALDEHYDES
+  if (g === "aldehyde_aliphatic") {
+    if (norm.includes("aromaticaldehyde") || norm.includes("benzaldehyde")) {
+      return {
+        status: "partial",
+        message: `⚠️ Partially correct! You correctly identified the Aldehyde (-CHO) group, but this sample is an aliphatic aldehyde (it reduces Fehling's solution to red Cu₂O), not an aromatic aldehyde.`,
+      };
+    }
+    if (norm.includes("aldehyde") || norm.includes("cho")) {
+      return {
+        status: "correct",
+        message: `🎉 Correct! The unknown sample contains the Aldehyde (-CHO) functional group (${details.name}). Confirmatory observations: ${details.confirmatoryTests}`,
+      };
+    }
+    if (norm.includes("ketone") || norm.includes("carbonyl")) {
+      return {
+        status: "partial",
+        message: `⚠️ Close! The compound is a carbonyl compound (gave positive 2,4-DNP), but it reduces Tollens' reagent and Fehling's solution, confirming an Aldehyde (-CHO), not a Ketone.`,
+      };
+    }
+  }
+
+  if (g === "aldehyde_aromatic") {
+    if (norm.includes("aliphaticaldehyde") || norm.includes("acetaldehyde") || norm.includes("ethanal")) {
+      return {
+        status: "partial",
+        message: `⚠️ Partially correct! You correctly identified the Aldehyde (-CHO) group, but this sample is an aromatic aldehyde (characteristic bitter almond odor; reduces Tollens' but does NOT reduce Fehling's solution).`,
+      };
+    }
+    if (norm.includes("aldehyde") || norm.includes("cho")) {
+      return {
+        status: "correct",
+        message: `🎉 Correct! The unknown sample contains the Aldehyde (-CHO) functional group (${details.name}). Confirmatory observations: ${details.confirmatoryTests}`,
+      };
+    }
+    if (norm.includes("ketone") || norm.includes("carbonyl")) {
+      return {
+        status: "partial",
+        message: `⚠️ Close! It is a carbonyl compound (positive 2,4-DNP), but the formation of a silver mirror with Tollens' reagent confirms an Aldehyde (-CHO), not a Ketone.`,
+      };
+    }
+  }
+
+  // KETONES
+  if (g === "ketone_methyl") {
+    if (norm.includes("ketone") || norm.includes("carbonyl") || norm.includes("acetone")) {
+      return {
+        status: "correct",
+        message: `🎉 Correct! The unknown sample contains the Ketonic (>C=O) functional group (${details.name}). Confirmatory observations: ${details.confirmatoryTests}`,
+      };
+    }
+    if (norm.includes("aldehyde") || norm.includes("cho")) {
+      return {
+        status: "partial",
+        message: `⚠️ Close! It is a carbonyl compound (positive 2,4-DNP), but it failed both Tollens' silver mirror and Fehling's tests and gave a canary-yellow iodoform precipitate, confirming a Methyl Ketone.`,
+      };
+    }
+  }
+
+  // CARBOXYLIC ACIDS
+  if (g === "carboxylic_acid_aliphatic") {
+    if (norm.includes("aromatic") || norm.includes("benzoic")) {
+      return {
+        status: "partial",
+        message: `⚠️ Partially correct! You correctly identified the Carboxylic Acid (-COOH) group, but this sample is a liquid aliphatic acid (penetrating vinegar smell), not an aromatic crystalline solid.`,
+      };
+    }
+    if (norm.includes("carboxylic") || norm.includes("acid") || norm.includes("cooh")) {
+      return {
+        status: "correct",
+        message: `🎉 Correct! The unknown sample contains the Carboxylic Acid (-COOH) functional group (${details.name}). Confirmatory observations: ${details.confirmatoryTests}`,
+      };
+    }
+  }
+
+  if (g === "carboxylic_acid_aromatic") {
+    if (norm.includes("aliphatic") || norm.includes("acetic") || norm.includes("ethanoic")) {
+      return {
+        status: "partial",
+        message: `⚠️ Partially correct! You correctly identified the Carboxylic Acid (-COOH) group, but this sample is a white crystalline solid aromatic acid (benzoic acid), not a liquid aliphatic acid.`,
+      };
+    }
+    if (norm.includes("carboxylic") || norm.includes("acid") || norm.includes("cooh")) {
+      return {
+        status: "correct",
+        message: `🎉 Correct! The unknown sample contains the Carboxylic Acid (-COOH) functional group (${details.name}). Confirmatory observations: ${details.confirmatoryTests}`,
+      };
+    }
+  }
+
+  // ALCOHOLS
+  if (g === "alcohol_primary") {
+    if (norm.includes("tertiary") || norm.includes("3alcohol") || norm.includes("tert")) {
+      return {
+        status: "partial",
+        message: `⚠️ Partially correct! It is an alcohol (gives a cherry-red CAN response), but it shows no turbidity with Lucas reagent at room temperature, indicating a Primary Alcohol, not a Tertiary Alcohol.`,
+      };
+    }
+    if (norm.includes("alcohol") || norm.includes("hydroxyl") || norm === "oh") {
+      return {
+        status: "correct",
+        message: `🎉 Correct! The unknown sample contains the Alcoholic (-OH) functional group (${details.name}). Confirmatory observations: ${details.confirmatoryTests}`,
+      };
+    }
+    if (norm.includes("phenol")) {
+      return {
+        status: "partial",
+        message: `⚠️ Close! While both contain -OH, this is a neutral aliphatic primary alcohol (gives cherry-red CAN, neutral to litmus, no reaction with neutral FeCl₃), not a Phenol.`,
+      };
+    }
+  }
+
+  if (g === "alcohol_tertiary") {
+    if (norm.includes("primary") || norm.includes("1alcohol") || norm.includes("ethanol")) {
+      return {
+        status: "partial",
+        message: `⚠️ Partially correct! It is an alcohol, but the immediate separation of white cloudiness with Lucas reagent within seconds confirms a Tertiary Alcohol, not a Primary Alcohol.`,
+      };
+    }
+    if (norm.includes("alcohol") || norm.includes("hydroxyl") || norm === "oh") {
+      return {
+        status: "correct",
+        message: `🎉 Correct! The unknown sample contains the Alcoholic (-OH) functional group (${details.name}). Confirmatory observations: ${details.confirmatoryTests}`,
+      };
+    }
+  }
+
+  // PHENOL
+  if (g === "phenol") {
+    if (norm.includes("phenol") || norm.includes("carbolic")) {
+      return {
+        status: "correct",
+        message: `🎉 Correct! The unknown sample contains the Phenolic (-OH) functional group (${details.name}). Confirmatory observations: ${details.confirmatoryTests}`,
+      };
+    }
+    if (norm.includes("alcohol")) {
+      return {
+        status: "partial",
+        message: `⚠️ Close! While it possesses an -OH group, it is an acidic aromatic Phenol (turns blue litmus red, deep violet-purple with neutral FeCl₃, and white ppt with bromine water), distinct from aliphatic alcohols.`,
+      };
+    }
+    if (norm.includes("acid")) {
+      return {
+        status: "partial",
+        message: `⚠️ Close! Although weakly acidic to blue litmus paper, it gives no effervescence with 5% NaHCO₃ and gives an intense violet coloration with neutral FeCl₃, confirming a Phenol rather than a Carboxylic Acid.`,
+      };
+    }
+  }
+
+  // PRIMARY AMINE
+  if (g === "primary_amine") {
+    if (norm.includes("amine") || norm.includes("amino") || norm.includes("aniline") || norm.includes("nh2")) {
+      return {
+        status: "correct",
+        message: `🎉 Correct! The unknown sample contains the Primary Amino (-NH₂) functional group (${details.name}). Confirmatory observations: ${details.confirmatoryTests}`,
+      };
+    }
+  }
+
+  // 3. Fallback incorrect
+  return {
+    status: "incorrect",
+    message: `❌ Incorrect. That does not match the unknown organic functional group. Re-check diagnostic tests (2,4-DNP, Tollens, Fehling, NaHCO₃, Lucas, FeCl₃, Litmus) and review your observations.`,
+  };
+}
+

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import {
   OrganicCompoundDefinition,
   ORGANIC_UNKNOWN_POOL,
@@ -8,6 +8,9 @@ import {
   OrganicReagentId,
   calculateOrganicReaction,
   OrganicReactionResult,
+  ORGANIC_DETAILS,
+  checkOrganicAnswer,
+  OrganicCheckResult,
 } from "./chemistryData";
 import ChemicalTestTube from "./ChemicalTestTube";
 import ChemistryNotebookTable from "./ChemistryNotebookTable";
@@ -20,6 +23,10 @@ import {
   Eye,
   Plus,
   Trash2,
+  CheckCircle2,
+  AlertCircle,
+  XCircle,
+  Check,
 } from "lucide-react";
 
 interface OrganicTubeState {
@@ -59,6 +66,26 @@ export default function OrganicTestsWorkbench({
   ]);
   const [activeTubeId, setActiveTubeId] = useState<number>(1);
   const [isWaterBathBoiling, setIsWaterBathBoiling] = useState<boolean>(true);
+
+  // Organic Deduction & Answer Checker State
+  const [deductionInput, setDeductionInput] = useState<string>("");
+  const [deductionResult, setDeductionResult] = useState<OrganicCheckResult>({
+    status: "empty",
+    message: "",
+  });
+  const [hasRevealedAnswer, setHasRevealedAnswer] = useState<boolean>(false);
+
+  // Reset deduction state when session seed changes
+  useEffect(() => {
+    setDeductionInput("");
+    setDeductionResult({ status: "empty", message: "" });
+    setHasRevealedAnswer(false);
+  }, [sessionSeed]);
+
+  const handleCheckDeduction = () => {
+    const result = checkOrganicAnswer(deductionInput, unknownCompound);
+    setDeductionResult(result);
+  };
 
   const activeTube = tubes.find((t) => t.id === activeTubeId) || tubes[0];
 
@@ -465,6 +492,127 @@ export default function OrganicTestsWorkbench({
 
             <div className="text-[10px] font-mono text-zinc-500">
               Note: Functional group identities and reaction mechanisms are never disclosed. All deductions must be recorded in your observation sheet.
+            </div>
+          </div>
+
+          {/* ── VERIFY YOUR ANSWER (STUDENT SELF-CHECK) ────────────────── */}
+          <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-4 shadow-xl space-y-3">
+            <div className="flex items-center justify-between border-b border-zinc-800/80 pb-2">
+              <span className="text-xs font-mono font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                <span>Verify Your Answer</span>
+              </span>
+              <span className="text-[10px] font-mono text-zinc-500">
+                Self-Check
+              </span>
+            </div>
+
+            <p className="text-[11px] font-mono text-zinc-400">
+              Type what you think the unknown organic compound or functional group is to verify your deduction:
+            </p>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleCheckDeduction();
+              }}
+              className="flex items-center gap-2"
+            >
+              <input
+                type="text"
+                value={deductionInput}
+                onChange={(e) => {
+                  setDeductionInput(e.target.value);
+                  if (deductionResult.status !== "empty") {
+                    setDeductionResult({ status: "empty", message: "" });
+                  }
+                }}
+                placeholder="e.g. Benzaldehyde, Aldehyde, -CHO, Acetone, Phenol, Acetic acid..."
+                className="flex-1 bg-zinc-900 border border-zinc-700 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-xl px-3 py-2 text-xs font-mono text-white placeholder-zinc-500 outline-none transition"
+              />
+              <button
+                type="submit"
+                disabled={!deductionInput.trim()}
+                className={`px-3.5 py-2 rounded-xl text-xs font-mono font-bold transition flex items-center gap-1.5 ${
+                  deductionInput.trim()
+                    ? "bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-900/30 active:scale-95"
+                    : "bg-zinc-800 text-zinc-500 border border-zinc-700 cursor-not-allowed"
+                }`}
+              >
+                <Check className="w-3.5 h-3.5" />
+                <span>Check</span>
+              </button>
+            </form>
+
+            {/* Feedback Banner */}
+            {deductionResult.status !== "empty" && (
+              <div
+                className={`p-3 rounded-xl border text-xs font-mono transition-all flex items-start gap-2.5 ${
+                  deductionResult.status === "correct"
+                    ? "bg-emerald-950/50 border-emerald-500/60 text-emerald-200"
+                    : deductionResult.status === "partial"
+                    ? "bg-amber-950/40 border-amber-500/60 text-amber-200"
+                    : "bg-rose-950/40 border-rose-500/60 text-rose-200"
+                }`}
+              >
+                {deductionResult.status === "correct" ? (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 mt-0.5 flex-shrink-0" />
+                ) : deductionResult.status === "partial" ? (
+                  <AlertCircle className="w-4 h-4 text-amber-400 mt-0.5 flex-shrink-0" />
+                ) : (
+                  <XCircle className="w-4 h-4 text-rose-400 mt-0.5 flex-shrink-0" />
+                )}
+                <div className="flex-1 leading-relaxed">
+                  {deductionResult.message}
+                </div>
+              </div>
+            )}
+
+            {/* Reveal Answer Option */}
+            <div className="pt-1 flex items-center justify-between border-t border-zinc-800/60 text-[10px] font-mono">
+              {!hasRevealedAnswer ? (
+                <button
+                  type="button"
+                  onClick={() => setHasRevealedAnswer(true)}
+                  className="text-zinc-500 hover:text-amber-400 underline transition"
+                >
+                  Stuck? Reveal unknown compound identity
+                </button>
+              ) : (
+                <div className="p-2.5 bg-zinc-900 border border-zinc-700 rounded-xl w-full text-zinc-300 space-y-1">
+                  <div className="text-amber-400 font-bold flex items-center justify-between">
+                    <span>Revealed Compound Identity:</span>
+                    <button
+                      type="button"
+                      onClick={() => setHasRevealedAnswer(false)}
+                      className="text-[9px] text-zinc-400 hover:text-zinc-200"
+                    >
+                      Hide
+                    </button>
+                  </div>
+                  <div className="text-xs">
+                    Functional Group:{" "}
+                    <span className="text-white font-bold">
+                      {ORGANIC_DETAILS[unknownCompound.id]?.groupFormatted || unknownCompound.group}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-zinc-400">
+                    Representative Compound:{" "}
+                    <span className="text-emerald-400 font-semibold">
+                      {ORGANIC_DETAILS[unknownCompound.id]?.name}
+                    </span>{" "}
+                    <span className="text-zinc-500">
+                      ({ORGANIC_DETAILS[unknownCompound.id]?.structuralFormula})
+                    </span>
+                  </div>
+                  <div className="text-[10px] text-zinc-400 pt-0.5 border-t border-zinc-800">
+                    Key Confirmatory:{" "}
+                    <span className="text-cyan-300">
+                      {ORGANIC_DETAILS[unknownCompound.id]?.confirmatoryTests}
+                    </span>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>
