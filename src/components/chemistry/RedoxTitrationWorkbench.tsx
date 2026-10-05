@@ -8,6 +8,7 @@ import {
 } from "./chemistryData";
 import AnalogBurette from "./AnalogBurette";
 import ChemistryNotebookTable from "./ChemistryNotebookTable";
+import EquationCheckCard from "./EquationCheckCard";
 import {
   FlaskConical,
   Flame,
@@ -403,6 +404,12 @@ export default function RedoxTitrationWorkbench({
               </button>
             </div>
           </div>
+
+          {/* Check Your Equation Card */}
+          <EquationCheckCard
+            section="redox"
+            unlockedId={null}
+          />
         </div>
       </div>
 
