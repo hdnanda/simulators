@@ -38,33 +38,12 @@ interface ApparatusTerminalSpec {
 
 // Physical panel coordinates (920 x 560) mapped cleanly to separate electrical node identifiers
 export const APPARATUS_TERMINALS: ApparatusTerminalSpec[] = [
-  // Ammeter (Upper Left)
-  {
-    id: "am_pos",
-    componentId: "ammeter",
-    terminalId: "pos",
-    x: 170,
-    y: 326,
-    polarity: "pos",
-    panelLabel: "+",
-    ariaLabel: "Ammeter Positive Terminal (+)",
-  },
-  {
-    id: "am_neg",
-    componentId: "ammeter",
-    terminalId: "neg",
-    x: 270,
-    y: 326,
-    polarity: "neg",
-    panelLabel: "−",
-    ariaLabel: "Ammeter Negative Terminal (−)",
-  },
-  // Voltmeter (Upper Right)
+  // Voltmeter (Upper Left)
   {
     id: "vm_pos",
     componentId: "voltmeter",
     terminalId: "pos",
-    x: 650,
+    x: 170,
     y: 326,
     polarity: "pos",
     panelLabel: "+",
@@ -74,11 +53,32 @@ export const APPARATUS_TERMINALS: ApparatusTerminalSpec[] = [
     id: "vm_neg",
     componentId: "voltmeter",
     terminalId: "neg",
-    x: 750,
+    x: 270,
     y: 326,
     polarity: "neg",
     panelLabel: "−",
     ariaLabel: "Voltmeter Negative Terminal (−)",
+  },
+  // Ammeter (Upper Right)
+  {
+    id: "am_pos",
+    componentId: "ammeter",
+    terminalId: "pos",
+    x: 650,
+    y: 326,
+    polarity: "pos",
+    panelLabel: "+",
+    ariaLabel: "Ammeter Positive Terminal (+)",
+  },
+  {
+    id: "am_neg",
+    componentId: "ammeter",
+    terminalId: "neg",
+    x: 750,
+    y: 326,
+    polarity: "neg",
+    panelLabel: "−",
+    ariaLabel: "Ammeter Negative Terminal (−)",
   },
   // 0-2V DC Supply (Lower Left)
   {
@@ -911,15 +911,15 @@ export default function DiodeCharacteristicApparatus({
                 LAB SERIES
               </text>
 
-              {/* Engraved Lead Traces From Upper Ammeter Down to (+ / −) Binding Posts */}
+              {/* Engraved Lead Traces From Upper Left Voltmeter Down to (+ / −) Binding Posts */}
               <polyline points="170,275 170,326" fill="none" stroke="#18181b" strokeWidth="1.6" />
               <polyline points="270,275 270,326" fill="none" stroke="#18181b" strokeWidth="1.6" />
 
-              {/* Engraved Lead Traces From Upper Voltmeter Down to (+ / −) Binding Posts */}
+              {/* Engraved Lead Traces From Upper Right Ammeter Down to (+ / −) Binding Posts */}
               <polyline points="650,275 650,326" fill="none" stroke="#18181b" strokeWidth="1.6" />
               <polyline points="750,275 750,326" fill="none" stroke="#18181b" strokeWidth="1.6" />
 
-              {/* Polarity Labels Around Ammeter & Voltmeter Terminals */}
+              {/* Polarity Labels Around Voltmeter & Ammeter Terminals */}
               <text x="148" y="326" fill="#18181b" fontSize="14" fontFamily="sans-serif" fontWeight="800" textAnchor="middle" dominantBaseline="central">+</text>
               <text x="292" y="326" fill="#18181b" fontSize="15" fontFamily="sans-serif" fontWeight="800" textAnchor="middle" dominantBaseline="central">−</text>
               <text x="628" y="326" fill="#18181b" fontSize="14" fontFamily="sans-serif" fontWeight="800" textAnchor="middle" dominantBaseline="central">+</text>
@@ -966,29 +966,9 @@ export default function DiodeCharacteristicApparatus({
 
             {/* ── INTERACTIVE CONTROLS MOUNTED ON FACEPLATE ──────────────────── */}
 
-            {/* 1. UPPER-LEFT ANALOG AMMETER */}
+            {/* 1. UPPER-LEFT ANALOG VOLTMETER */}
             <div
               style={{ left: "23.9%", top: "33.0%", width: "22.6%" }}
-              className="absolute -translate-x-1/2 -translate-y-1/2 z-10"
-              onClick={(e) => {
-                e.stopPropagation();
-                setInspectedMeter((cur) => (cur === "ammeter" ? null : "ammeter"));
-              }}
-            >
-              <DiodeApparatusMeter
-                kind="ammeter"
-                measuredSI={ammeterCurrentSI}
-                fullScaleSI={amFullScaleSI}
-                selectedRangeLabel={ammeterRange}
-                zeroErrorFraction={modelConfig.amZeroErrFrac ?? 0}
-                responsive={true}
-                isSelected={inspectedMeter === "ammeter"}
-              />
-            </div>
-
-            {/* 2. UPPER-RIGHT ANALOG VOLTMETER */}
-            <div
-              style={{ left: "76.1%", top: "33.0%", width: "22.6%" }}
               className="absolute -translate-x-1/2 -translate-y-1/2 z-10"
               onClick={(e) => {
                 e.stopPropagation();
@@ -1006,17 +986,37 @@ export default function DiodeCharacteristicApparatus({
               />
             </div>
 
-            {/* 3. UPPER-CENTER RANGE SELECTORS (10mA/1mA and 2V/100V) */}
+            {/* 2. UPPER-RIGHT ANALOG AMMETER */}
+            <div
+              style={{ left: "76.1%", top: "33.0%", width: "22.6%" }}
+              className="absolute -translate-x-1/2 -translate-y-1/2 z-10"
+              onClick={(e) => {
+                e.stopPropagation();
+                setInspectedMeter((cur) => (cur === "ammeter" ? null : "ammeter"));
+              }}
+            >
+              <DiodeApparatusMeter
+                kind="ammeter"
+                measuredSI={ammeterCurrentSI}
+                fullScaleSI={amFullScaleSI}
+                selectedRangeLabel={ammeterRange}
+                zeroErrorFraction={modelConfig.amZeroErrFrac ?? 0}
+                responsive={true}
+                isSelected={inspectedMeter === "ammeter"}
+              />
+            </div>
+
+            {/* 3. UPPER-CENTER RANGE SELECTORS (Left: 2V/100V Voltmeter, Right: 10mA/1mA Ammeter) */}
             <div
               style={{ left: "44.8%", top: "28.5%" }}
               className="absolute -translate-x-1/2 -translate-y-1/2 z-10"
               onClick={(e) => e.stopPropagation()}
             >
               <RangeToggleSwitch
-                topLabel="10mA"
-                bottomLabel="1mA"
-                value={ammeterRange === "10mA" ? "top" : "bottom"}
-                onToggle={() => setAmmeterRange((r) => (r === "10mA" ? "1mA" : "10mA"))}
+                topLabel="2V"
+                bottomLabel="100V"
+                value={voltmeterRange === "2V" ? "top" : "bottom"}
+                onToggle={() => setVoltmeterRange((r) => (r === "2V" ? "100V" : "2V"))}
               />
             </div>
 
@@ -1026,10 +1026,10 @@ export default function DiodeCharacteristicApparatus({
               onClick={(e) => e.stopPropagation()}
             >
               <RangeToggleSwitch
-                topLabel="2V"
-                bottomLabel="100V"
-                value={voltmeterRange === "2V" ? "top" : "bottom"}
-                onToggle={() => setVoltmeterRange((r) => (r === "2V" ? "100V" : "2V"))}
+                topLabel="10mA"
+                bottomLabel="1mA"
+                value={ammeterRange === "10mA" ? "top" : "bottom"}
+                onToggle={() => setAmmeterRange((r) => (r === "10mA" ? "1mA" : "10mA"))}
               />
             </div>
 
@@ -1277,14 +1277,18 @@ export default function DiodeCharacteristicApparatus({
                     } ${isStart ? "ring-2 ring-amber-400" : ""}`}
                   >
                     {/* Brass inner banana socket */}
-                    <span className="w-3.5 h-3.5 rounded-full bg-zinc-950 border border-amber-300/60 flex items-center justify-center">
-                      {/* Stackable Banana Plugs visual layers when leads are plugged in */}
-                      {attached.length > 0 && (
+                    <span className="relative w-3.5 h-3.5 rounded-full bg-zinc-950 border border-amber-300/60 flex items-center justify-center">
+                      {/* Stackable Banana Plugs visual layers when 1+ leads are plugged in */}
+                      {attached.map((cab, plugIdx) => (
                         <span
-                          className="w-3.5 h-3.5 rounded-full border border-white/80 shadow"
-                          style={{ backgroundColor: attached[attached.length - 1].color }}
+                          key={cab.id}
+                          style={{
+                            backgroundColor: cab.color,
+                            transform: `translate(${plugIdx * 2}px, ${-plugIdx * 2}px)`,
+                          }}
+                          className="absolute inset-0 rounded-full border border-white/85 shadow"
                         />
-                      )}
+                      ))}
                     </span>
                   </span>
 
@@ -1304,7 +1308,7 @@ export default function DiodeCharacteristicApparatus({
             <div
               onClick={(e) => e.stopPropagation()}
               className={`absolute top-6 z-40 bg-zinc-950/95 backdrop-blur-md border-2 border-amber-500/70 rounded-2xl p-4 shadow-[0_20px_60px_rgba(0,0,0,0.9)] flex flex-col items-center ${
-                inspectedMeter === "ammeter" ? "right-4 md:right-8" : "left-4 md:left-8"
+                inspectedMeter === "voltmeter" ? "right-4 md:right-8" : "left-4 md:left-8"
               }`}
             >
               <div className="w-full flex items-center justify-between mb-1 pb-1.5 border-b border-zinc-800">
