@@ -15,11 +15,14 @@ export interface CircuitWire {
 }
 
 export interface DiodeParams {
-  Is: number;      // Saturation current in Amps (e.g. 2e-8 for Si, 3e-6 for Ge)
-  n: number;       // Ideality factor (e.g. 1.9 for Si, 1.45 for Ge)
-  Vt?: number;     // Thermal voltage in Volts (default 0.02585 V at 300 K)
-  Rs: number;      // Series bulk resistance in Ohms
-  Rleak?: number;  // Reverse surface leakage resistance in Ohms
+  Is: number;       // Saturation current in Amps (e.g. 2e-8 for Si, 3e-6 for Ge)
+  n: number;        // Ideality factor (e.g. 1.9 for Si, 1.45 for Ge)
+  Vt?: number;      // Thermal voltage in Volts (default 0.02585 V at 300 K)
+  Rs: number;       // Series bulk resistance in Ohms
+  Rleak?: number;   // Reverse surface leakage resistance in Ohms
+  Vbr?: number;     // Optional reverse breakdown voltage magnitude in Volts
+  Ibr?: number;     // Breakdown knee current scale in Amps (default 1e-5 A)
+  VbrSlope?: number; // Breakdown exponential slope parameter in Volts (default 1.5 V)
 }
 
 export interface ComponentBranch {
@@ -310,7 +313,7 @@ export function solveCircuit(
 }
 
 /**
- * Evaluates Shockley diode junction + surface leakage current and tangent conductance.
+ * Evaluates Shockley diode junction + surface leakage + optional reverse avalanche breakdown.
  * Applies smooth C1 linear continuation above xMax to avoid floating-point overflow.
  */
 function evalDiodeJunction(vj: number, params?: DiodeParams): { id: number; gd: number; vth: number; Is: number } {
@@ -324,24 +327,45 @@ function evalDiodeJunction(vj: number, params?: DiodeParams): { id: number; gd: 
   const xMax = 35; // exp(35) ~ 1.58e15, completely safe in float64
   const x = vj / vth;
 
+  let id = 0;
+  let gd = gLeak;
+
   if (x <= xMax) {
     const expTerm = Math.exp(Math.max(x, -60));
-    const id = Is * (expTerm - 1) + vj * gLeak;
-    const gd = (Is / vth) * expTerm + gLeak;
-    return { id, gd, vth, Is };
+    id += Is * (expTerm - 1) + vj * gLeak;
+    gd += (Is / vth) * expTerm;
   } else {
     const expLim = Math.exp(xMax);
     const gExp = (Is / vth) * expLim;
-    const id = Is * (expLim - 1) + gExp * (vj - xMax * vth) + vj * gLeak;
-    const gd = gExp + gLeak;
-    return { id, gd, vth, Is };
+    id += Is * (expLim - 1) + gExp * (vj - xMax * vth) + vj * gLeak;
+    gd += gExp;
   }
+
+  // Optional smooth reverse breakdown (activated when Vbr is specified)
+  if (params?.Vbr && params.Vbr > 0) {
+    const Vbr = params.Vbr;
+    const Ibr = params.Ibr ?? 1.0e-5;
+    const VbrSlope = Math.max(params.VbrSlope ?? 1.5, 0.2);
+    const xb = (-vj - Vbr) / VbrSlope;
+    if (xb <= xMax) {
+      const expB = Math.exp(Math.max(xb, -60));
+      id -= Ibr * expB;
+      gd += (Ibr / VbrSlope) * expB;
+    } else {
+      const expBLim = Math.exp(xMax);
+      const gBr = (Ibr / VbrSlope) * expBLim;
+      id -= Ibr * expBLim + gBr * (-vj - Vbr - xMax * VbrSlope);
+      gd += gBr;
+    }
+  }
+
+  return { id, gd, vth, Is };
 }
 
 /**
- * SPICE pnjlim voltage-limiting step to keep Newton-Raphson globally convergent on steep exponentials.
+ * SPICE pnjlim voltage-limiting step to keep Newton-Raphson globally convergent on forward and reverse exponentials.
  */
-function pnjlim(vNew: number, vOld: number, vth: number, vCrit: number): number {
+function pnjlim(vNew: number, vOld: number, vth: number, vCrit: number, params?: DiodeParams): number {
   if (vNew > vCrit && Math.abs(vNew - vOld) > 2 * vth) {
     if (vOld > 0) {
       const arg = 1 + (vNew - vOld) / vth;
@@ -354,9 +378,25 @@ function pnjlim(vNew: number, vOld: number, vth: number, vCrit: number): number 
       vNew = vth * Math.log(Math.max(vNew / vth, 1e-12));
     }
   }
-  if (vNew - vOld < -10) {
+
+  // Reverse breakdown step limiting when Vbr is configured
+  if (params?.Vbr && params.Vbr > 0) {
+    const Vbr = params.Vbr;
+    const VbrSlope = Math.max(params.VbrSlope ?? 1.5, 0.2);
+    if (vNew < -Vbr && Math.abs(vNew - vOld) > 2 * VbrSlope) {
+      const vrNew = -vNew - Vbr;
+      const vrOld = -vOld - Vbr;
+      if (vrOld > 0) {
+        const arg = 1 + (vrNew - vrOld) / VbrSlope;
+        vNew = -(Vbr + (arg > 0 ? vrOld + vtSafeLog(arg) * VbrSlope : 0));
+      } else {
+        vNew = -(Vbr + VbrSlope * Math.log(Math.max(vrNew / VbrSlope, 1)));
+      }
+    }
+  } else if (vNew - vOld < -10) {
     vNew = vOld - 10;
   }
+
   return vNew;
 }
 
@@ -426,7 +466,7 @@ function solveNonlinearDiodeSystem(
       if (di > maxDi) maxDi = di;
 
       const vCrit = ev.vth * Math.log(Math.max(ev.vth / (Math.SQRT2 * ev.Is), 1e-6));
-      let limited = pnjlim(vjRaw, vjPrev[k], ev.vth, vCrit);
+      let limited = pnjlim(vjRaw, vjPrev[k], ev.vth, vCrit, d.diodeParams);
       if (iter > 40) {
         limited = 0.5 * limited + 0.5 * vjPrev[k];
       }
