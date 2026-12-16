@@ -3,39 +3,35 @@
 import React, { useId, useMemo } from "react";
 
 export interface DualScaleSpec {
-  symbol: "mA" | "V";
+  symbol: string;
   majorSegments: number;
   minorPerMajor: number;
   outerLabels: string[];
   innerLabels: string[];
-  innerMajorSegments?: number;
-  innerMinorPerMajor?: number;
 }
 
 export const METER_SCALE_CONFIG: Record<"ammeter" | "voltmeter", DualScaleSpec> = {
   ammeter: {
-    symbol: "mA",
+    symbol: "μA/mA",
     majorSegments: 5,
-    minorPerMajor: 10, // 50 minor divisions -> 0.2 mA/div on 10 mA, 0.02 mA/div on 1 mA
-    outerLabels: ["0", "2", "4", "6", "8", "10"],
-    innerLabels: ["0", ".2", ".4", ".6", ".8", "1"],
+    minorPerMajor: 10, // 50 minor divisions -> 2 μA/div on 100 μA, 0.3 mA/div on 15 mA
+    outerLabels: ["0", "20", "40", "60", "80", "100"],
+    innerLabels: ["0", "3", "6", "9", "12", "15"],
   },
   voltmeter: {
     symbol: "V",
-    majorSegments: 4,
-    minorPerMajor: 10, // 40 minor divisions on outer 2 V scale -> 0.05 V/div
-    outerLabels: ["0", ".5", "1", "1.5", "2"],
-    innerMajorSegments: 6,
-    innerMinorPerMajor: 5, // 30 minor divisions on inner 30 V scale -> 1 V/div
-    innerLabels: ["0", "5", "10", "15", "20", "25", "30"],
+    majorSegments: 6,
+    minorPerMajor: 10, // 60 minor divisions -> 0.5 V/div on 30 V, 0.02 V/div on 1.2 V
+    outerLabels: ["0", "5", "10", "15", "20", "25", "30"],
+    innerLabels: ["0", ".2", ".4", ".6", ".8", "1", "1.2"],
   },
 };
 
 interface DiodeApparatusMeterProps {
   kind: "ammeter" | "voltmeter";
   measuredSI: number; // Amps or Volts (signed)
-  fullScaleSI: number; // 0.010 / 0.001 for ammeter; 2.0 / 30.0 for voltmeter
-  selectedRangeLabel: string; // e.g. "10 mA", "1 mA", "2 V", "30 V"
+  fullScaleSI: number; // 0.015 / 0.0001 for current meter; 1.2 / 30.0 for voltmeter
+  selectedRangeLabel: string; // e.g. "15 mA", "100 μA", "1.2 V", "30 V"
   zeroErrorFraction?: number; // Mechanical zero offset as fraction of full-scale arc (e.g. +/- 0.01)
   diameter?: number; // Rendered SVG square size when not responsive
   responsive?: boolean;
@@ -76,16 +72,15 @@ export default function DiodeApparatusMeter({
   }
 
   // Normalized 220x220 viewBox coordinate space so panel and enlarged views share identical tick geometry
-  const hasSplitInnerScale = Boolean(spec.innerMajorSegments && spec.innerMinorPerMajor);
   const vb = 220;
   const cx = 110;
   const cy = 122;
   const outerBezelR = 104;
   const faceR = 90;
-  const scaleR = hasSplitInnerScale ? 73 : 76;
-  const mirrorR = hasSplitInnerScale ? 51 : 61;
+  const scaleR = 76;
+  const mirrorR = 56;
 
-  const { ticks, innerTicks } = useMemo(() => {
+  const ticks = useMemo(() => {
     const outerTotal = spec.majorSegments * spec.minorPerMajor;
     const outerArr: {
       x1: number;
@@ -108,31 +103,21 @@ export default function DiodeApparatusMeter({
       const rad = ((deg - 90) * Math.PI) / 180;
       const isMajor = i % spec.minorPerMajor === 0;
       const isHalf = !isMajor && i % (spec.minorPerMajor / 2) === 0;
-      const len = hasSplitInnerScale
-        ? isMajor
-          ? 7.5
-          : isHalf
-          ? 5.5
-          : 3.5
-        : isMajor
-        ? 10
-        : isHalf
-        ? 7
-        : 4.5;
+      const len = isMajor ? 10 : isHalf ? 7 : 4.2;
 
-      const x1 = hasSplitInnerScale ? cx + scaleR * Math.cos(rad) : cx + (scaleR - len) * Math.cos(rad);
-      const y1 = hasSplitInnerScale ? cy + scaleR * Math.sin(rad) : cy + (scaleR - len) * Math.sin(rad);
-      const x2 = hasSplitInnerScale ? cx + (scaleR + len) * Math.cos(rad) : cx + scaleR * Math.cos(rad);
-      const y2 = hasSplitInnerScale ? cy + (scaleR + len) * Math.sin(rad) : cy + scaleR * Math.sin(rad);
+      const x1 = cx + (scaleR - len) * Math.cos(rad);
+      const y1 = cy + (scaleR - len) * Math.sin(rad);
+      const x2 = cx + scaleR * Math.cos(rad);
+      const y2 = cy + scaleR * Math.sin(rad);
 
       const outerIdx = isMajor ? i / spec.minorPerMajor : -1;
       const outerLabel = outerIdx >= 0 ? spec.outerLabels[outerIdx] : undefined;
-      const innerLabel = !hasSplitInnerScale && outerIdx >= 0 ? spec.innerLabels[outerIdx] : undefined;
+      const innerLabel = outerIdx >= 0 ? spec.innerLabels[outerIdx] : undefined;
 
-      const ox = cx + (scaleR + (hasSplitInnerScale ? 13 : 8.5)) * Math.cos(rad);
-      const oy = cy + (scaleR + (hasSplitInnerScale ? 13 : 8.5)) * Math.sin(rad);
-      const ix = cx + (scaleR - 18) * Math.cos(rad);
-      const iy = cy + (scaleR - 18) * Math.sin(rad);
+      const ox = cx + (scaleR + 8.5) * Math.cos(rad);
+      const oy = cy + (scaleR + 8.5) * Math.sin(rad);
+      const ix = cx + (scaleR - 17) * Math.cos(rad);
+      const iy = cy + (scaleR - 17) * Math.sin(rad);
 
       outerArr.push({
         x1,
@@ -150,52 +135,8 @@ export default function DiodeApparatusMeter({
       });
     }
 
-    const innerArr: {
-      x1: number;
-      y1: number;
-      x2: number;
-      y2: number;
-      isMajor: boolean;
-      innerLabel?: string;
-      ix: number;
-      iy: number;
-    }[] = [];
-
-    if (hasSplitInnerScale && spec.innerMajorSegments && spec.innerMinorPerMajor) {
-      const innerTotal = spec.innerMajorSegments * spec.innerMinorPerMajor;
-      for (let i = 0; i <= innerTotal; i++) {
-        const f = i / innerTotal;
-        const deg = startAngle + f * spanDeg;
-        const rad = ((deg - 90) * Math.PI) / 180;
-        const isMajor = i % spec.innerMinorPerMajor === 0;
-        const len = isMajor ? 7.5 : 4;
-
-        const x1 = cx + (scaleR - len) * Math.cos(rad);
-        const y1 = cy + (scaleR - len) * Math.sin(rad);
-        const x2 = cx + scaleR * Math.cos(rad);
-        const y2 = cy + scaleR * Math.sin(rad);
-
-        const innerIdx = isMajor ? i / spec.innerMinorPerMajor : -1;
-        const innerLabel = innerIdx >= 0 ? spec.innerLabels[innerIdx] : undefined;
-
-        const ix = cx + (scaleR - 14.5) * Math.cos(rad);
-        const iy = cy + (scaleR - 14.5) * Math.sin(rad);
-
-        innerArr.push({
-          x1,
-          y1,
-          x2,
-          y2,
-          isMajor,
-          innerLabel,
-          ix,
-          iy,
-        });
-      }
-    }
-
-    return { ticks: outerArr, innerTicks: innerArr };
-  }, [spec, startAngle, spanDeg, hasSplitInnerScale, scaleR]);
+    return outerArr;
+  }, [spec, startAngle, spanDeg, scaleR]);
 
   // Precompute semi-circular upper window clip path and lower black housing shroud path
   const shroudTopY = cy - 6;
@@ -327,14 +268,14 @@ export default function DiodeApparatusMeter({
                 x2={t.x2}
                 y2={t.y2}
                 stroke="#111827"
-                strokeWidth={t.isMajor ? 1.5 : t.isHalf ? 1.1 : 0.65}
+                strokeWidth={t.isMajor ? 1.5 : t.isHalf ? 1.05 : 0.6}
               />
               {t.outerLabel && (
                 <text
                   x={t.ox}
                   y={t.oy}
                   fill="#111827"
-                  fontSize={hasSplitInnerScale ? "8" : "8.5"}
+                  fontSize="8.2"
                   fontFamily="sans-serif"
                   fontWeight="700"
                   textAnchor="middle"
@@ -359,42 +300,17 @@ export default function DiodeApparatusMeter({
               )}
             </g>
           ))}
-          {innerTicks.map((t, idx) => (
-            <g key={`i-${idx}`}>
-              <line
-                x1={t.x1}
-                y1={t.y1}
-                x2={t.x2}
-                y2={t.y2}
-                stroke="#374151"
-                strokeWidth={t.isMajor ? 1.35 : 0.65}
-              />
-              {t.innerLabel && (
-                <text
-                  x={t.ix}
-                  y={t.iy}
-                  fill="#374151"
-                  fontSize="6.8"
-                  fontFamily="sans-serif"
-                  fontWeight="700"
-                  textAnchor="middle"
-                  dominantBaseline="central"
-                >
-                  {t.innerLabel}
-                </text>
-              )}
-            </g>
-          ))}
 
-          {/* Printed Center Meter Unit Stamp (mA or V) */}
+          {/* Printed Center Meter Unit Stamp (μA/mA or V) */}
           <text
             x={cx}
-            y={cy - 26}
+            y={cy - 25}
             fill="#111827"
-            fontSize="16"
+            fontSize={kind === "ammeter" ? "11.5" : "15.5"}
             fontFamily="sans-serif"
             fontWeight="700"
             textAnchor="middle"
+            style={{ textDecoration: "underline" }}
           >
             {spec.symbol}
           </text>
@@ -490,12 +406,12 @@ export default function DiodeApparatusMeter({
           <span className="text-zinc-500">•</span>
           <span className="text-zinc-400">
             {kind === "ammeter"
-              ? selectedRangeLabel === "1 mA"
-                ? "0.02 mA / div"
-                : "0.2 mA / div"
-              : selectedRangeLabel === "2 V"
-              ? "0.05 V / div"
-              : "1 V / div"}
+              ? selectedRangeLabel === "15 mA"
+                ? "0.3 mA / div"
+                : "2 μA / div"
+              : selectedRangeLabel === "1.2 V"
+              ? "0.02 V / div"
+              : "0.5 V / div"}
           </span>
         </div>
       )}

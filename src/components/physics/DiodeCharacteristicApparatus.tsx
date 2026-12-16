@@ -15,12 +15,12 @@ import { Maximize2, Minimize2, Scissors, Unplug, X } from "lucide-react";
 export interface ApparatusModelConfig {
   diodeFwdParams: DiodeParams;
   diodeRevParams: DiodeParams;
-  fwdSupplyInternalR?: number; // Default ~130 Ohm
-  revSupplyInternalR?: number; // Default ~4700 Ohm
-  ammeterR10mA?: number;       // Default 5.0 Ohm
-  ammeterR1mA?: number;        // Default 50.0 Ohm
-  voltmeterR2V?: number;       // Default 20000 Ohm
-  voltmeterR30V?: number;      // Default 150000 Ohm
+  fwdSupplyInternalR?: number; // Internal series protection resistor for 0-1 V forward supply (~16 Ohm)
+  revSupplyInternalR?: number; // Internal series current-limiting resistor for 0-30 V reverse supply (~12 kOhm)
+  ammeterR15mA?: number;       // Shunted moving-coil resistance on 15 mA F.B. range (~2 Ohm)
+  ammeterR100uA?: number;      // Moving-coil resistance on 100 uA R.B. range (~500 Ohm)
+  voltmeterR1_2V?: number;     // Voltmeter resistance on 1.2 V F.B. range (~12 kOhm)
+  voltmeterR30V?: number;      // Voltmeter resistance on 30 V R.B. range (~1 MOhm)
   amZeroErrFrac?: number;      // Deterministic mechanical needle zero offset fraction
   vmZeroErrFrac?: number;
 }
@@ -36,133 +36,91 @@ interface ApparatusTerminalSpec {
   ariaLabel: string;
 }
 
-// Physical panel coordinates (920 x 560) mapped cleanly to separate electrical node identifiers
+// 8 physical exposed 4mm sockets mapped strictly to independent electrical nodes matching the school apparatus
 export const APPARATUS_TERMINALS: ApparatusTerminalSpec[] = [
-  // Voltmeter (Upper Left)
-  {
-    id: "vm_pos",
-    componentId: "voltmeter",
-    terminalId: "pos",
-    x: 170,
-    y: 326,
-    polarity: "pos",
-    panelLabel: "+",
-    ariaLabel: "Voltmeter Positive Terminal (+)",
-  },
-  {
-    id: "vm_neg",
-    componentId: "voltmeter",
-    terminalId: "neg",
-    x: 270,
-    y: 326,
-    polarity: "neg",
-    panelLabel: "−",
-    ariaLabel: "Voltmeter Negative Terminal (−)",
-  },
-  // Ammeter (Upper Right)
+  // Current Meter (Upper Left: + Red on Left, - Black on Right)
   {
     id: "am_pos",
     componentId: "ammeter",
     terminalId: "pos",
-    x: 650,
+    x: 160,
     y: 326,
     polarity: "pos",
     panelLabel: "+",
-    ariaLabel: "Ammeter Positive Terminal (+)",
+    ariaLabel: "Current Meter Positive Terminal (+)",
   },
   {
     id: "am_neg",
     componentId: "ammeter",
     terminalId: "neg",
-    x: 750,
+    x: 290,
     y: 326,
     polarity: "neg",
     panelLabel: "−",
-    ariaLabel: "Ammeter Negative Terminal (−)",
+    ariaLabel: "Current Meter Negative Terminal (−)",
   },
-  // 0-2V DC Supply (Lower Left)
+  // Voltmeter (Upper Right: - Black on Left, + Red on Right)
   {
-    id: "fwd_pos",
-    componentId: "fwd_supply",
-    terminalId: "pos",
-    x: 92,
-    y: 368,
-    polarity: "pos",
-    panelLabel: "+",
-    ariaLabel: "0–2V DC Output Positive (+)",
-  },
-  {
-    id: "fwd_neg",
-    componentId: "fwd_supply",
+    id: "vm_neg",
+    componentId: "voltmeter",
     terminalId: "neg",
-    x: 92,
-    y: 476,
+    x: 630,
+    y: 326,
     polarity: "neg",
     panelLabel: "−",
-    ariaLabel: "0–2V DC Output Negative (−)",
+    ariaLabel: "Voltmeter Negative Terminal (−)",
   },
-  // Upper Diode Pair (labeled FORWARD BIAS)
   {
-    id: "df_a",
-    componentId: "diode_fwd",
-    terminalId: "anode",
-    x: 382,
-    y: 378,
+    id: "vm_pos",
+    componentId: "voltmeter",
+    terminalId: "pos",
+    x: 760,
+    y: 326,
     polarity: "pos",
-    panelLabel: "A",
-    ariaLabel: "Upper Diode Anode (A)",
+    panelLabel: "+",
+    ariaLabel: "Voltmeter Positive Terminal (+)",
   },
-  {
-    id: "df_k",
-    componentId: "diode_fwd",
-    terminalId: "cathode",
-    x: 538,
-    y: 378,
-    polarity: "neg",
-    panelLabel: "K",
-    ariaLabel: "Upper Diode Cathode (K)",
-  },
-  // Lower Diode Pair (labeled REVERSE BIAS)
+  // Upper Central Diode R.B. (Red + A on Left -> Black - K on Right)
   {
     id: "dr_a",
     componentId: "diode_rev",
     terminalId: "anode",
-    x: 382,
-    y: 466,
+    x: 398,
+    y: 168,
     polarity: "pos",
     panelLabel: "A",
-    ariaLabel: "Lower Diode Anode (A)",
+    ariaLabel: "R.B. Diode Anode (+ A)",
   },
   {
     id: "dr_k",
     componentId: "diode_rev",
     terminalId: "cathode",
-    x: 538,
-    y: 466,
+    x: 522,
+    y: 168,
     polarity: "neg",
     panelLabel: "K",
-    ariaLabel: "Lower Diode Cathode (K)",
+    ariaLabel: "R.B. Diode Cathode (K −)",
   },
-  // 0-30V DC Supply (Lower Right)
+  // Lower Central Diode F.B. (Black - K on Left <- Red + A on Right)
   {
-    id: "rev_pos",
-    componentId: "rev_supply",
-    terminalId: "pos",
-    x: 828,
-    y: 368,
-    polarity: "pos",
-    panelLabel: "+",
-    ariaLabel: "0–30V DC Output Positive (+)",
-  },
-  {
-    id: "rev_neg",
-    componentId: "rev_supply",
-    terminalId: "neg",
-    x: 828,
-    y: 476,
+    id: "df_k",
+    componentId: "diode_fwd",
+    terminalId: "cathode",
+    x: 398,
+    y: 264,
     polarity: "neg",
-    panelLabel: "−",
-    ariaLabel: "0–30V DC Output Negative (−)",
+    panelLabel: "K",
+    ariaLabel: "F.B. Diode Cathode (− K)",
+  },
+  {
+    id: "df_a",
+    componentId: "diode_fwd",
+    terminalId: "anode",
+    x: 522,
+    y: 264,
+    polarity: "pos",
+    panelLabel: "A",
+    ariaLabel: "F.B. Diode Anode (A +)",
   },
 ];
 
@@ -182,13 +140,14 @@ interface RotaryPanelKnobProps {
   coarseStep: number;
   fineStep: number;
   label: string;
+  sublabel: string;
   onChange: (nextVal: number) => void;
 }
 
 /**
- * Physical fluted black rotary knob with off-white center cap, surrounding tapered arc,
- * vertical or circular pointer dragging, and mouse wheel / Shift fine control.
- * Zero digital voltage tooltips or numbers are ever shown.
+ * Physical grey fluted rotary knob matching the laboratory reference photographs,
+ * with surrounding tapered black adjustment arc, circular/vertical dragging,
+ * mouse-wheel fine adjustment, and keyboard fine control (no numeric tooltips).
  */
 function PhysicalRotaryKnob({
   value,
@@ -196,6 +155,7 @@ function PhysicalRotaryKnob({
   coarseStep,
   fineStep,
   label,
+  sublabel,
   onChange,
 }: RotaryPanelKnobProps) {
   const knobRef = useRef<SVGSVGElement | null>(null);
@@ -267,7 +227,6 @@ function PhysicalRotaryKnob({
       }
     }
 
-    // Smooth vertical dragging fallback
     const deltaY = st.startY - e.clientY;
     const sensitivity = e.shiftKey ? 520 : 180;
     const nextRaw = st.startValue + (deltaY / sensitivity) * max;
@@ -287,142 +246,117 @@ function PhysicalRotaryKnob({
     onChange(snapClamp(value + dir * step, fineStep));
   };
 
+  const handleKeyDown = (e: React.KeyboardEvent<SVGSVGElement>) => {
+    const step = e.shiftKey ? fineStep : coarseStep;
+    if (e.key === "ArrowRight" || e.key === "ArrowUp") {
+      e.preventDefault();
+      onChange(snapClamp(value + step, fineStep));
+    } else if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
+      e.preventDefault();
+      onChange(snapClamp(value - step, fineStep));
+    }
+  };
+
   return (
     <div className="w-full flex flex-col items-center select-none">
       <svg
         ref={knobRef}
-        viewBox="0 0 108 100"
-        className="w-full h-auto block cursor-grab active:cursor-grabbing touch-none overflow-visible"
+        tabIndex={0}
+        viewBox="0 0 112 104"
+        className="w-full h-auto block cursor-grab active:cursor-grabbing touch-none overflow-visible focus:outline-none"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onWheel={handleWheel}
-        aria-label={`${label} Rotary Voltage Control`}
+        onKeyDown={handleKeyDown}
+        aria-label={`${label} (${sublabel}) Rotary Control`}
       >
-        {/* Signature Tapered Black Crescent Arc Matching Photograph */}
+        {/* Tapered Black Crescent Arc Around Upper-Right Shoulder Matching Photo */}
         <path
-          d="M 16 48 A 39 39 0 0 1 92 48 L 87 51 A 33 33 0 0 0 21 48 Z"
-          fill="#111827"
-          opacity="0.92"
+          d="M 48 16 A 40 40 0 0 1 94 56 L 86 58 A 32 32 0 0 0 50 24 Z"
+          fill="#18181b"
         />
 
-        {/* Subtle Mechanical Travel Graduation Notches Around Outer Arc (No Numbers) */}
-        {Array.from({ length: 13 }, (_, idx) => {
-          const deg = -135 + (idx / 12) * 270;
-          const rad = ((deg - 90) * Math.PI) / 180;
-          const isEnd = idx === 0 || idx === 6 || idx === 12;
-          const r1 = 36;
-          const r2 = isEnd ? 41 : 39;
-          return (
-            <line
-              key={idx}
-              x1={54 + r1 * Math.cos(rad)}
-              y1={56 + r1 * Math.sin(rad)}
-              x2={54 + r2 * Math.cos(rad)}
-              y2={56 + r2 * Math.sin(rad)}
-              stroke="#1f2937"
-              strokeWidth={isEnd ? 1.5 : 0.9}
-              opacity="0.7"
-            />
-          );
-        })}
-
         {/* Drop Shadow */}
-        <circle cx="56" cy="59" r="30" fill="rgba(0,0,0,0.35)" />
+        <circle cx="56" cy="61" r="28.5" fill="rgba(0,0,0,0.28)" />
 
-        {/* Rotating Fluted Black Knob + Light-Grey Center Cap */}
-        <g transform={`translate(54, 56) rotate(${angleDeg})`}>
-          {/* Outer Fluted Grips */}
-          {Array.from({ length: 10 }, (_, idx) => {
-            const rad = (idx * 36 * Math.PI) / 180;
+        {/* Grey Fluted/Ribbed Rotary Knob */}
+        <g transform={`translate(54, 58) rotate(${angleDeg})`}>
+          {/* Ribbed grey gear skirt */}
+          {Array.from({ length: 12 }, (_, idx) => {
+            const rad = (idx * 30 * Math.PI) / 180;
             return (
-              <circle
+              <rect
                 key={idx}
-                cx={27 * Math.cos(rad)}
-                cy={27 * Math.sin(rad)}
-                r="5.5"
-                fill="#111317"
-                stroke="#27272a"
-                strokeWidth="0.7"
+                x={-3.2}
+                y={-28}
+                width={6.4}
+                height={56}
+                rx={2.5}
+                transform={`rotate(${(rad * 180) / Math.PI})`}
+                fill="#6b7280"
+                stroke="#4b5563"
+                strokeWidth="0.6"
               />
             );
           })}
-          {/* Main Black Knob Body */}
-          <circle cx="0" cy="0" r="27" fill="#181a1f" stroke="#09090b" strokeWidth="1.5" />
-          <circle cx="0" cy="0" r="22" fill="#202228" stroke="#32363e" strokeWidth="1" />
-          {/* Light-Colored Center Insert Cap Matching Photo */}
-          <circle cx="0" cy="0" r="14.5" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="1" />
-          {/* Engraved Pointer Notch */}
-          <rect x="-1.6" y="-26.5" width="3.2" height="12" rx="1" fill="#f8fafc" />
-          <line x1="0" y1="-14" x2="0" y2="-24" stroke="#111827" strokeWidth="1.4" />
+          {/* Outer grey molded cylinder */}
+          <circle cx="0" cy="0" r="24.5" fill="#9ca3af" stroke="#4b5563" strokeWidth="1.2" />
+          {/* Slightly darker inner shoulder */}
+          <circle cx="0" cy="0" r="19" fill="#848a94" stroke="#6b7280" strokeWidth="1" />
+          {/* Recessed inner face */}
+          <circle cx="0" cy="0" r="11.5" fill="#cbd5e1" stroke="#6b7280" strokeWidth="0.9" />
+          {/* Pointer line / notch */}
+          <rect x="-1.6" y="-24" width="3.2" height="12.5" rx="1" fill="#f8fafc" stroke="#334155" strokeWidth="0.5" />
         </g>
       </svg>
 
-      {/* Fine Step Nudges + Engraved Panel Label */}
-      <div className="flex items-center gap-1.5 -mt-1">
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onChange(snapClamp(value - fineStep, fineStep));
-          }}
-          className="w-4 h-4 rounded bg-zinc-300 hover:bg-zinc-400 text-zinc-900 font-mono text-[10px] font-bold flex items-center justify-center border border-zinc-500 leading-none"
-          title="Fine decrease"
-        >
-          −
-        </button>
-        <span className="text-[9.5px] md:text-[11px] font-sans font-extrabold tracking-tight text-zinc-900 uppercase whitespace-nowrap">
+      {/* Engraved Panel Labels Below Knob */}
+      <div className="flex flex-col items-center -mt-0.5 leading-tight text-center">
+        <span className="text-[9.5px] md:text-[10.5px] font-sans font-extrabold tracking-tight text-zinc-900 uppercase whitespace-nowrap">
           {label}
         </span>
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onChange(snapClamp(value + fineStep, fineStep));
-          }}
-          className="w-4 h-4 rounded bg-zinc-300 hover:bg-zinc-400 text-zinc-900 font-mono text-[10px] font-bold flex items-center justify-center border border-zinc-500 leading-none"
-          title="Fine increase"
-        >
-          +
-        </button>
+        <span className="text-[8.5px] md:text-[9.5px] font-sans font-bold tracking-tight text-zinc-800 whitespace-nowrap">
+          {sublabel}
+        </span>
       </div>
     </div>
   );
 }
 
-interface RangeToggleSwitchProps {
-  topLabel: string;
-  bottomLabel: string;
-  value: "top" | "bottom";
+interface BiasToggleSwitchProps {
+  mode: "FB" | "RB";
+  ariaLabel: string;
   onToggle: () => void;
 }
 
-function RangeToggleSwitch({ topLabel, bottomLabel, value, onToggle }: RangeToggleSwitchProps) {
-  const isTop = value === "top";
+/**
+ * Horizontal metallic toggle switch switching between F.B. (left) and R.B. (right).
+ */
+function BiasToggleSwitch({ mode, ariaLabel, onToggle }: BiasToggleSwitchProps) {
+  const isFB = mode === "FB";
   return (
-    <div className="flex flex-col items-center gap-1 select-none">
-      <span className="text-[11px] font-sans font-bold text-zinc-900 tracking-tight">
-        {topLabel}
+    <div className="flex items-center gap-2 select-none">
+      <span className="text-[11px] font-sans font-extrabold text-zinc-900 tracking-tight">
+        F.B.
       </span>
       <button
         type="button"
         onClick={onToggle}
-        className="relative w-8 h-10 flex items-center justify-center cursor-pointer group"
-        aria-label={`Toggle between ${topLabel} and ${bottomLabel}`}
+        className="relative w-9 h-9 flex items-center justify-center cursor-pointer"
+        aria-label={ariaLabel}
       >
-        {/* Threaded brass/chrome bushing nut */}
-        <span className="w-6 h-6 rounded-full bg-gradient-to-b from-zinc-300 to-zinc-500 border border-zinc-700 shadow-inner flex items-center justify-center">
+        <span className="w-7 h-7 rounded-full bg-gradient-to-b from-zinc-200 to-zinc-500 border border-zinc-700 shadow flex items-center justify-center">
           <span className="w-3.5 h-3.5 rounded-full bg-zinc-800" />
         </span>
-        {/* Red toggle bat matching photograph */}
         <span
-          className={`absolute w-2.5 h-6 rounded-full bg-gradient-to-r from-red-500 via-red-600 to-red-800 border border-red-950 shadow-md transition-transform duration-150 ${
-            isTop ? "-translate-y-2.5 -rotate-6" : "translate-y-2.5 rotate-6"
+          className={`absolute w-2.5 h-6 rounded-full bg-gradient-to-r from-zinc-100 via-zinc-300 to-zinc-500 border border-zinc-700 shadow-md transition-transform duration-150 ${
+            isFB ? "-translate-x-2 -rotate-[28deg]" : "translate-x-2 rotate-[28deg]"
           }`}
         />
       </button>
-      <span className="text-[11px] font-sans font-bold text-zinc-900 tracking-tight">
-        {bottomLabel}
+      <span className="text-[11px] font-sans font-extrabold text-zinc-900 tracking-tight">
+        R.B.
       </span>
     </div>
   );
@@ -442,9 +376,14 @@ export default function DiodeCharacteristicApparatus({
   const panelRef = useRef<HTMLDivElement | null>(null);
 
   // Apparatus hardware state (reset on new sessionSeed)
+  // Two independent F.B./R.B. switches:
+  // 1) Center switch (routingMode): routes the internal supply (0-1 V F.B. vs 0-30 V R.B.)
+  //    across (voltmeter:pos, voltmeter:neg) with normal F.B. or reversed R.B. polarity,
+  //    and swaps internal ammeter/voltmeter coil polarities so photographed 3-wire hookups read positively.
+  // 2) Lower-right switch (rangeMode): selects meter sensitivity/shunts (15 mA & 1.2 V in F.B., 100 uA & 30 V in R.B.).
   const [powerOn, setPowerOn] = useState<boolean>(false);
-  const [ammeterRange, setAmmeterRange] = useState<"10mA" | "1mA">("10mA");
-  const [voltmeterRange, setVoltmeterRange] = useState<"2V" | "30V">("2V");
+  const [routingMode, setRoutingMode] = useState<"FB" | "RB">("FB");
+  const [rangeMode, setRangeMode] = useState<"FB" | "RB">("FB");
   const [fwdVoltage, setFwdVoltage] = useState<number>(0);
   const [revVoltage, setRevVoltage] = useState<number>(0);
 
@@ -468,8 +407,8 @@ export default function DiodeCharacteristicApparatus({
   // Reset apparatus state whenever a new trial sessionSeed arrives
   useEffect(() => {
     setPowerOn(false);
-    setAmmeterRange("10mA");
-    setVoltmeterRange("2V");
+    setRoutingMode("FB");
+    setRangeMode("FB");
     setFwdVoltage(0);
     setRevVoltage(0);
     setCables([]);
@@ -641,48 +580,50 @@ export default function DiodeCharacteristicApparatus({
     });
   };
 
-  // Internal Electrical Network for Real-Time MNA Solver
+  // Internal Integrated Electrical Model for Real-Time MNA Solver:
+  // - Single switched internal DC source connected across the right-hand voltmeter output nodes (voltmeter:pos, voltmeter:neg).
+  //   In F.B. routing: V_pos is + (0-1 V), V_neg is 0 V.
+  //   In R.B. routing: V_neg is + (0-30 V), V_pos is 0 V (DPDT reversal matching Photo 1 external hookup).
+  // - Internal voltmeter & current meter movements follow routingMode DPDT polarity, while their full-scale
+  //   range & shunt/multiplier resistances follow the independent lower-right rangeMode switch.
   const simulationResult: SolverResult = useMemo(() => {
     const ammeterR =
-      ammeterRange === "10mA"
-        ? modelConfig.ammeterR10mA ?? 5.0
-        : modelConfig.ammeterR1mA ?? 50.0;
+      rangeMode === "FB"
+        ? modelConfig.ammeterR15mA ?? 2.0
+        : modelConfig.ammeterR100uA ?? 500.0;
     const voltmeterR =
-      voltmeterRange === "2V"
-        ? modelConfig.voltmeterR2V ?? 20000
-        : modelConfig.voltmeterR30V ?? 150000;
+      rangeMode === "FB"
+        ? modelConfig.voltmeterR1_2V ?? 12000
+        : modelConfig.voltmeterR30V ?? 1000000;
+
+    const supplyVoltage = routingMode === "FB" ? fwdVoltage : revVoltage;
+    const supplyInternalR =
+      routingMode === "FB"
+        ? modelConfig.fwdSupplyInternalR ?? 16
+        : modelConfig.revSupplyInternalR ?? 12000;
 
     const branches: ComponentBranch[] = [
       {
-        id: "fwd_supply",
+        id: "dc_supply",
         type: "voltage_source",
-        termA: "fwd_supply:pos",
-        termB: "fwd_supply:neg",
-        voltage: powerOn ? fwdVoltage : 0,
-        internalR: modelConfig.fwdSupplyInternalR ?? 130,
-        isOpen: !powerOn,
-      },
-      {
-        id: "rev_supply",
-        type: "voltage_source",
-        termA: "rev_supply:pos",
-        termB: "rev_supply:neg",
-        voltage: powerOn ? revVoltage : 0,
-        internalR: modelConfig.revSupplyInternalR ?? 1500,
+        termA: routingMode === "FB" ? "voltmeter:pos" : "voltmeter:neg",
+        termB: routingMode === "FB" ? "voltmeter:neg" : "voltmeter:pos",
+        voltage: powerOn ? supplyVoltage : 0,
+        internalR: supplyInternalR,
         isOpen: !powerOn,
       },
       {
         id: "ammeter",
         type: "meter_ammeter",
-        termA: "ammeter:pos",
-        termB: "ammeter:neg",
+        termA: routingMode === "FB" ? "ammeter:pos" : "ammeter:neg",
+        termB: routingMode === "FB" ? "ammeter:neg" : "ammeter:pos",
         resistance: ammeterR,
       },
       {
         id: "voltmeter",
         type: "meter_voltmeter",
-        termA: "voltmeter:pos",
-        termB: "voltmeter:neg",
+        termA: routingMode === "FB" ? "voltmeter:pos" : "voltmeter:neg",
+        termB: routingMode === "FB" ? "voltmeter:neg" : "voltmeter:pos",
         resistance: voltmeterR,
       },
       {
@@ -702,12 +643,14 @@ export default function DiodeCharacteristicApparatus({
     ];
 
     return solveCircuit(cables, branches);
-  }, [cables, powerOn, fwdVoltage, revVoltage, ammeterRange, voltmeterRange, modelConfig]);
+  }, [cables, powerOn, fwdVoltage, revVoltage, routingMode, rangeMode, modelConfig]);
 
   const ammeterCurrentSI = simulationResult.meterReadings.ammeterCurrents["ammeter"] || 0;
   const voltmeterVoltageSI = simulationResult.meterReadings.voltmeterVoltages["voltmeter"] || 0;
-  const amFullScaleSI = ammeterRange === "10mA" ? 0.01 : 0.001;
-  const vmFullScaleSI = voltmeterRange === "2V" ? 2.0 : 30.0;
+  const amFullScaleSI = rangeMode === "FB" ? 0.015 : 0.0001;
+  const vmFullScaleSI = rangeMode === "FB" ? 1.2 : 30.0;
+  const amRangeLabel = rangeMode === "FB" ? "15 mA" : "100 μA";
+  const vmRangeLabel = rangeMode === "FB" ? "1.2 V" : "30 V";
 
   // Count stacked banana plugs at each terminal
   const terminalConnectionsMap = useMemo(() => {
@@ -763,7 +706,7 @@ export default function DiodeCharacteristicApparatus({
             Semiconductor Diode Trainer Bench
           </h3>
           <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-800 text-zinc-400 border border-zinc-700">
-            12 TERMINALS • EXAM MODE
+            8 TERMINALS • EXAM MODE
           </span>
           {wiringOrigin && (
             <span className="text-[11px] font-mono text-amber-300 bg-amber-950/70 px-2.5 py-0.5 rounded border border-amber-700 animate-pulse">
@@ -851,7 +794,7 @@ export default function DiodeCharacteristicApparatus({
           isFullscreen ? "flex-1 min-h-0" : "py-1"
         }`}
       >
-        {/* Rectangular Grey Metallic Enclosure + Straight-On Light-Grey Recessed Front Panel */}
+        {/* Thick Black Outer Molded Cabinet + Straight-On Cream-White Front Panel */}
         <div
           ref={panelRef}
           onPointerMove={handlePanelPointerMove}
@@ -860,135 +803,108 @@ export default function DiodeCharacteristicApparatus({
             setSelectedCableId(null);
             setWiringOrigin(null);
           }}
-          className={`relative aspect-[920/560] bg-gradient-to-b from-[#adb1b6] via-[#9b9fa4] to-[#878b90] rounded-xl p-[2.2%] shadow-[0_24px_60px_rgba(0,0,0,0.85)] border-2 border-[#5b5e63] ${
+          className={`relative aspect-[920/560] bg-gradient-to-b from-[#23252a] via-[#15161a] to-[#0b0c0e] rounded-xl p-[2.6%] shadow-[0_24px_60px_rgba(0,0,0,0.88)] border-2 border-[#050507] ${
             isFullscreen
               ? "w-[min(100%,calc((100vh-125px)*920/560))]"
               : "w-full max-w-[980px]"
           }`}
         >
-          {/* Recessed Matte Off-White / Light-Grey Aluminum Front Panel */}
-          <div className="relative w-full h-full bg-gradient-to-b from-[#eaecf0] via-[#e2e5ea] to-[#d6dade] rounded-lg border-2 border-[#71757a] shadow-[inset_0_2px_10px_rgba(0,0,0,0.22)] overflow-hidden">
-            {/* Static Engraved Panel Markings, Trace Lines, Screws, Diode Symbols & Title Strip (920x560) */}
+          {/* Cream-White Recessed Front Panel */}
+          <div className="relative w-full h-full bg-[#f4f0e6] rounded-md border border-[#27272a] shadow-[inset_0_2px_8px_rgba(0,0,0,0.18)] overflow-hidden">
+            {/* Static Engraved Panel Markings, Trace Lines, Screws, Diode Symbols & Title (920x560) */}
             <svg
               viewBox="0 0 920 560"
               className="absolute inset-0 w-full h-full pointer-events-none select-none"
             >
-              {/* Subtle panel screws matching the reference photograph */}
+              {/* 4 Corner Slotted Pan-Head Mounting Screws Matching Photographs */}
               {[
-                { x: 204, y: 18 },
-                { x: 716, y: 18 },
-                { x: 196, y: 542 },
-                { x: 724, y: 542 },
-                { x: 344, y: 422 },
-                { x: 576, y: 422 },
+                { x: 26, y: 22 },
+                { x: 894, y: 22 },
+                { x: 26, y: 538 },
+                { x: 894, y: 538 },
               ].map((s, i) => (
                 <g key={i}>
-                  <circle cx={s.x} cy={s.y} r="5.5" fill="#71717a" stroke="#3f3f46" strokeWidth="1" />
-                  <circle cx={s.x} cy={s.y} r="4" fill="#a1a1aa" />
-                  <line x1={s.x - 2.6} y1={s.y - 1.2} x2={s.x + 2.6} y2={s.y + 1.2} stroke="#27272a" strokeWidth="1.1" />
+                  <circle cx={s.x} cy={s.y} r="6.5" fill="#71717a" stroke="#3f3f46" strokeWidth="1" />
+                  <circle cx={s.x} cy={s.y} r="5" fill="#d4d4d8" />
+                  <line x1={s.x - 3.2} y1={s.y - 1.5} x2={s.x + 3.2} y2={s.y + 1.5} stroke="#27272a" strokeWidth="1.2" />
                 </g>
               ))}
 
-              {/* Red Title Banner Strip Along Upper Edge */}
-              <rect x="46" y="26" width="828" height="31" rx="12" fill="#991b1b" stroke="#7f1d1d" strokeWidth="1.2" />
+              {/* Red Printed Title Directly on Cream Panel */}
               <text
                 x="460"
-                y="42.5"
-                fill="#ffffff"
-                fontSize="16.5"
+                y="46"
+                fill="#b91c1c"
+                fontSize="17"
                 fontFamily="sans-serif"
                 fontWeight="800"
-                letterSpacing="0.8"
+                letterSpacing="0.4"
                 textAnchor="middle"
                 dominantBaseline="central"
               >
-                P–N JUNCTION DIODE CHARACTERISTIC APPARATUS
+                PN JUNCTION / SEMI CONDUCTOR DIODE CHARACTERISTIC APPARATUS
               </text>
 
-              {/* Small Traditional Maker Stamp Under Banner Center */}
-              <rect x="422" y="64" width="76" height="19" rx="7" fill="none" stroke="#991b1b" strokeWidth="1.2" />
-              <text x="460" y="74" fill="#991b1b" fontSize="6.5" fontFamily="sans-serif" fontWeight="700" textAnchor="middle" dominantBaseline="central">
-                LAB SERIES
+              {/* Lead Traces & Polarity Under Left Current Meter (Red + Left, Black - Right) */}
+              <polyline points="175,265 160,326" fill="none" stroke="#18181b" strokeWidth="1.5" />
+              <polyline points="275,265 290,326" fill="none" stroke="#18181b" strokeWidth="1.5" />
+              <text x="160" y="357" fill="#18181b" fontSize="15" fontFamily="sans-serif" fontWeight="800" textAnchor="middle" dominantBaseline="central">+</text>
+              <text x="290" y="357" fill="#18181b" fontSize="16" fontFamily="sans-serif" fontWeight="800" textAnchor="middle" dominantBaseline="central">−</text>
+
+              {/* Lead Traces & Polarity Under Right Voltmeter (Black - Left, Red + Right) */}
+              <polyline points="645,265 630,326" fill="none" stroke="#18181b" strokeWidth="1.5" />
+              <polyline points="745,265 760,326" fill="none" stroke="#18181b" strokeWidth="1.5" />
+              <text x="630" y="357" fill="#18181b" fontSize="16" fontFamily="sans-serif" fontWeight="800" textAnchor="middle" dominantBaseline="central">−</text>
+              <text x="760" y="357" fill="#18181b" fontSize="15" fontFamily="sans-serif" fontWeight="800" textAnchor="middle" dominantBaseline="central">+</text>
+
+              {/* Upper Diode Assembly: R.B. (Red + A on Left -> Diode Pointing Right -> Black - K on Right) */}
+              <g>
+                <text x="460" y="136" fill="#18181b" fontSize="12" fontFamily="sans-serif" fontWeight="800" textAnchor="middle">
+                  R.B.
+                </text>
+                <line x1="398" y1="168" x2="444" y2="168" stroke="#18181b" strokeWidth="2.1" />
+                <polygon points="444,154 444,182 474,168" fill="none" stroke="#18181b" strokeWidth="2.1" strokeLinejoin="round" />
+                <line x1="474" y1="154" x2="474" y2="182" stroke="#18181b" strokeWidth="2.6" />
+                <line x1="474" y1="168" x2="522" y2="168" stroke="#18181b" strokeWidth="2.1" />
+                <text x="394" y="198" fill="#18181b" fontSize="14" fontFamily="sans-serif" fontWeight="800" textAnchor="middle">+</text>
+                <text x="424" y="197" fill="#18181b" fontSize="12" fontFamily="sans-serif" fontWeight="800" textAnchor="middle">A</text>
+                <text x="496" y="197" fill="#18181b" fontSize="12" fontFamily="sans-serif" fontWeight="800" textAnchor="middle">K</text>
+                <text x="526" y="198" fill="#18181b" fontSize="15" fontFamily="sans-serif" fontWeight="800" textAnchor="middle">−</text>
+              </g>
+
+              {/* Lower Diode Assembly: F.B. (Black - K on Left <- Reversed Diode Pointing Left <- Red + A on Right) */}
+              <g>
+                <text x="460" y="232" fill="#18181b" fontSize="12" fontFamily="sans-serif" fontWeight="800" textAnchor="middle">
+                  F.B.
+                </text>
+                <line x1="398" y1="264" x2="446" y2="264" stroke="#18181b" strokeWidth="2.1" />
+                <line x1="446" y1="250" x2="446" y2="278" stroke="#18181b" strokeWidth="2.6" />
+                <polygon points="476,250 476,278 446,264" fill="none" stroke="#18181b" strokeWidth="2.1" strokeLinejoin="round" />
+                <line x1="476" y1="264" x2="522" y2="264" stroke="#18181b" strokeWidth="2.1" />
+                <text x="394" y="294" fill="#18181b" fontSize="15" fontFamily="sans-serif" fontWeight="800" textAnchor="middle">−</text>
+                <text x="424" y="293" fill="#18181b" fontSize="12" fontFamily="sans-serif" fontWeight="800" textAnchor="middle">K</text>
+                <text x="496" y="293" fill="#18181b" fontSize="12" fontFamily="sans-serif" fontWeight="800" textAnchor="middle">A</text>
+                <text x="526" y="294" fill="#18181b" fontSize="14" fontFamily="sans-serif" fontWeight="800" textAnchor="middle">+</text>
+              </g>
+
+              {/* Lower Left Power Switch -> Lamp Trace & POWER Label */}
+              <line x1="126" y1="446" x2="212" y2="446" stroke="#18181b" strokeWidth="1.6" />
+              <text x="150" y="416" fill="#18181b" fontSize="12" fontFamily="sans-serif" fontWeight="800" textAnchor="middle">
+                OFF
               </text>
-
-              {/* Engraved Lead Traces From Upper Left Voltmeter Down to (+ / −) Binding Posts */}
-              <polyline points="170,275 170,326" fill="none" stroke="#18181b" strokeWidth="1.6" />
-              <polyline points="270,275 270,326" fill="none" stroke="#18181b" strokeWidth="1.6" />
-
-              {/* Engraved Lead Traces From Upper Right Ammeter Down to (+ / −) Binding Posts */}
-              <polyline points="650,275 650,326" fill="none" stroke="#18181b" strokeWidth="1.6" />
-              <polyline points="750,275 750,326" fill="none" stroke="#18181b" strokeWidth="1.6" />
-
-              {/* Polarity Labels Around Voltmeter & Ammeter Terminals */}
-              <text x="140" y="326" fill="#18181b" fontSize="14" fontFamily="sans-serif" fontWeight="800" textAnchor="middle" dominantBaseline="central">+</text>
-              <text x="300" y="326" fill="#18181b" fontSize="15" fontFamily="sans-serif" fontWeight="800" textAnchor="middle" dominantBaseline="central">−</text>
-              <text x="620" y="326" fill="#18181b" fontSize="14" fontFamily="sans-serif" fontWeight="800" textAnchor="middle" dominantBaseline="central">+</text>
-              <text x="780" y="326" fill="#18181b" fontSize="15" fontFamily="sans-serif" fontWeight="800" textAnchor="middle" dominantBaseline="central">−</text>
-
-              {/* Lower Left: 0-2V DC OUTPUT Label & +/- */}
-              <text x="62" y="368" fill="#18181b" fontSize="14" fontFamily="sans-serif" fontWeight="800" textAnchor="middle" dominantBaseline="central">+</text>
-              <text x="92" y="416" fill="#18181b" fontSize="11.5" fontFamily="sans-serif" fontWeight="800" textAnchor="middle">0–2V DC</text>
-              <text x="92" y="431" fill="#18181b" fontSize="11.5" fontFamily="sans-serif" fontWeight="800" textAnchor="middle">OUTPUT</text>
-              <text x="62" y="476" fill="#18181b" fontSize="15" fontFamily="sans-serif" fontWeight="800" textAnchor="middle" dominantBaseline="central">−</text>
-
-              {/* Lower Right: 0-30V DC OUTPUT Label & +/- */}
-              <text x="858" y="368" fill="#18181b" fontSize="14" fontFamily="sans-serif" fontWeight="800" textAnchor="middle" dominantBaseline="central">+</text>
-              <text x="828" y="416" fill="#18181b" fontSize="11.5" fontFamily="sans-serif" fontWeight="800" textAnchor="middle">0–30V DC</text>
-              <text x="828" y="431" fill="#18181b" fontSize="11.5" fontFamily="sans-serif" fontWeight="800" textAnchor="middle">OUTPUT</text>
-              <text x="858" y="476" fill="#18181b" fontSize="15" fontFamily="sans-serif" fontWeight="800" textAnchor="middle" dominantBaseline="central">−</text>
-
-              {/* Upper Diode Schematic Symbol (Anode A on left -> Cathode K on right) */}
-              <g>
-                <text x="415" y="355" fill="#18181b" fontSize="12" fontFamily="sans-serif" fontWeight="800" textAnchor="middle">A</text>
-                <text x="505" y="355" fill="#18181b" fontSize="12" fontFamily="sans-serif" fontWeight="800" textAnchor="middle">K</text>
-                <line x1="382" y1="378" x2="444" y2="378" stroke="#18181b" strokeWidth="2.2" />
-                <polygon points="444,363 444,393 474,378" fill="none" stroke="#18181b" strokeWidth="2.2" strokeLinejoin="round" />
-                <line x1="474" y1="363" x2="474" y2="393" stroke="#18181b" strokeWidth="2.8" />
-                <line x1="474" y1="378" x2="538" y2="378" stroke="#18181b" strokeWidth="2.2" />
-                <text x="460" y="407" fill="#18181b" fontSize="11" fontFamily="sans-serif" fontWeight="800" textAnchor="middle">
-                  FORWARD BIAS
-                </text>
-              </g>
-
-              {/* Lower Diode Schematic Symbol (Anode A on left -> Cathode K on right) */}
-              <g>
-                <text x="415" y="443" fill="#18181b" fontSize="12" fontFamily="sans-serif" fontWeight="800" textAnchor="middle">A</text>
-                <text x="505" y="443" fill="#18181b" fontSize="12" fontFamily="sans-serif" fontWeight="800" textAnchor="middle">K</text>
-                <line x1="382" y1="466" x2="444" y2="466" stroke="#18181b" strokeWidth="2.2" />
-                <polygon points="444,451 444,481 474,466" fill="none" stroke="#18181b" strokeWidth="2.2" strokeLinejoin="round" />
-                <line x1="474" y1="451" x2="474" y2="481" stroke="#18181b" strokeWidth="2.8" />
-                <line x1="474" y1="466" x2="538" y2="466" stroke="#18181b" strokeWidth="2.2" />
-                <text x="460" y="496" fill="#18181b" fontSize="11" fontFamily="sans-serif" fontWeight="800" textAnchor="middle">
-                  REVERSE BIAS
-                </text>
-              </g>
+              <text x="102" y="484" fill="#18181b" fontSize="12" fontFamily="sans-serif" fontWeight="800" textAnchor="middle">
+                ON
+              </text>
+              <text x="212" y="486" fill="#18181b" fontSize="12.5" fontFamily="sans-serif" fontWeight="800" textAnchor="middle">
+                POWER
+              </text>
             </svg>
 
             {/* ── INTERACTIVE CONTROLS MOUNTED ON FACEPLATE ──────────────────── */}
 
-            {/* 1. UPPER-LEFT ANALOG VOLTMETER */}
+            {/* 1. UPPER-LEFT ANALOG CURRENT METER (0-15 mA / 0-100 uA) */}
             <div
-              style={{ left: "23.9%", top: "33.0%", width: "22.6%" }}
-              className="absolute -translate-x-1/2 -translate-y-1/2 z-10"
-              onClick={(e) => {
-                e.stopPropagation();
-                setInspectedMeter((cur) => (cur === "voltmeter" ? null : "voltmeter"));
-              }}
-            >
-              <DiodeApparatusMeter
-                kind="voltmeter"
-                measuredSI={voltmeterVoltageSI}
-                fullScaleSI={vmFullScaleSI}
-                selectedRangeLabel={voltmeterRange}
-                zeroErrorFraction={modelConfig.vmZeroErrFrac ?? 0}
-                responsive={true}
-                isSelected={inspectedMeter === "voltmeter"}
-              />
-            </div>
-
-            {/* 2. UPPER-RIGHT ANALOG AMMETER */}
-            <div
-              style={{ left: "76.1%", top: "33.0%", width: "22.6%" }}
+              style={{ left: "24.5%", top: "33.5%", width: "22.8%" }}
               className="absolute -translate-x-1/2 -translate-y-1/2 z-10"
               onClick={(e) => {
                 e.stopPropagation();
@@ -999,101 +915,109 @@ export default function DiodeCharacteristicApparatus({
                 kind="ammeter"
                 measuredSI={ammeterCurrentSI}
                 fullScaleSI={amFullScaleSI}
-                selectedRangeLabel={ammeterRange}
+                selectedRangeLabel={amRangeLabel}
                 zeroErrorFraction={modelConfig.amZeroErrFrac ?? 0}
                 responsive={true}
                 isSelected={inspectedMeter === "ammeter"}
               />
             </div>
 
-            {/* 3. UPPER-CENTER RANGE SELECTORS (Left: 2V/30V Voltmeter, Right: 10mA/1mA Ammeter) */}
+            {/* 2. UPPER-RIGHT ANALOG VOLTMETER (0-1.2 V / 0-30 V) */}
             <div
-              style={{ left: "44.8%", top: "28.5%" }}
+              style={{ left: "75.5%", top: "33.5%", width: "22.8%" }}
               className="absolute -translate-x-1/2 -translate-y-1/2 z-10"
-              onClick={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                setInspectedMeter((cur) => (cur === "voltmeter" ? null : "voltmeter"));
+              }}
             >
-              <RangeToggleSwitch
-                topLabel="2V"
-                bottomLabel="30V"
-                value={voltmeterRange === "2V" ? "top" : "bottom"}
-                onToggle={() => setVoltmeterRange((r) => (r === "2V" ? "30V" : "2V"))}
+              <DiodeApparatusMeter
+                kind="voltmeter"
+                measuredSI={voltmeterVoltageSI}
+                fullScaleSI={vmFullScaleSI}
+                selectedRangeLabel={vmRangeLabel}
+                zeroErrorFraction={modelConfig.vmZeroErrFrac ?? 0}
+                responsive={true}
+                isSelected={inspectedMeter === "voltmeter"}
               />
             </div>
 
+            {/* 3. CENTER F.B. / R.B. INTERNAL ROUTING & SUPPLY POLARITY TOGGLE */}
             <div
-              style={{ left: "55.2%", top: "28.5%" }}
+              style={{ left: "50%", top: "63.5%" }}
               className="absolute -translate-x-1/2 -translate-y-1/2 z-10"
               onClick={(e) => e.stopPropagation()}
             >
-              <RangeToggleSwitch
-                topLabel="10mA"
-                bottomLabel="1mA"
-                value={ammeterRange === "10mA" ? "top" : "bottom"}
-                onToggle={() => setAmmeterRange((r) => (r === "10mA" ? "1mA" : "10mA"))}
+              <BiasToggleSwitch
+                mode={routingMode}
+                ariaLabel={`Center Bias Routing Selector (${routingMode === "FB" ? "F.B." : "R.B."})`}
+                onToggle={() => setRoutingMode((m) => (m === "FB" ? "RB" : "FB"))}
               />
             </div>
 
-            {/* 4. CENTER MAIN POWER ON/OFF SWITCH + PILOT LAMP */}
+            {/* 4. LOWER-LEFT MAIN POWER ON/OFF SWITCH + RED INDICATOR LAMP */}
             <div
-              style={{ left: "50%", top: "47.5%" }}
-              className="absolute -translate-x-1/2 -translate-y-1/2 z-10 flex items-center gap-3"
+              style={{ left: "13.7%", top: "79.6%" }}
+              className="absolute -translate-x-1/2 -translate-y-1/2 z-10"
               onClick={(e) => e.stopPropagation()}
             >
-              <span className="text-[11px] font-sans font-extrabold text-zinc-900">OFF</span>
               <button
                 type="button"
                 onClick={() => setPowerOn((p) => !p)}
                 className="relative w-10 h-10 flex items-center justify-center cursor-pointer"
                 aria-label={`Main Power Switch (${powerOn ? "ON" : "OFF"})`}
               >
-                <span className="w-8 h-8 rounded-full bg-gradient-to-b from-zinc-300 to-zinc-500 border-2 border-zinc-700 shadow-md flex items-center justify-center">
-                  <span className="w-4 h-4 rounded-full bg-zinc-900" />
+                <span className="w-7 h-7 rounded-full bg-gradient-to-b from-zinc-200 to-zinc-500 border border-zinc-700 shadow flex items-center justify-center">
+                  <span className="w-3.5 h-3.5 rounded-full bg-zinc-800" />
                 </span>
-                {/* Chrome toggle bat */}
                 <span
-                  className={`absolute w-3 h-7 rounded-full bg-gradient-to-r from-zinc-100 via-zinc-300 to-zinc-500 border border-zinc-700 shadow-md transition-transform duration-150 ${
-                    powerOn ? "translate-x-2 rotate-[28deg]" : "-translate-x-2 -rotate-[28deg]"
+                  className={`absolute w-2.5 h-6 rounded-full bg-gradient-to-r from-zinc-100 via-zinc-300 to-zinc-500 border border-zinc-700 shadow-md transition-transform duration-150 ${
+                    powerOn ? "-translate-x-1.5 translate-y-2 -rotate-[28deg]" : "translate-x-1.5 -translate-y-2 rotate-[28deg]"
                   }`}
                 />
               </button>
-              <span className="text-[11px] font-sans font-extrabold text-zinc-900">ON</span>
+            </div>
 
-              {/* Small Jewel Pilot Indicator Lamp (Communicates ONLY power state) */}
+            <div
+              style={{ left: "23.0%", top: "79.6%" }}
+              className="absolute -translate-x-1/2 -translate-y-1/2 z-10"
+            >
               <div
-                className={`ml-1 w-5 h-5 rounded-full border-2 border-zinc-600 flex items-center justify-center transition-all ${
+                className={`w-5 h-5 rounded-full border-2 border-zinc-700 flex items-center justify-center transition-all ${
                   powerOn
-                    ? "bg-gradient-to-b from-red-400 to-red-600 shadow-[0_0_12px_rgba(239,68,68,0.9)]"
-                    : "bg-gradient-to-b from-zinc-500 to-zinc-700 shadow-inner"
+                    ? "bg-gradient-to-b from-red-400 to-red-600 shadow-[0_0_12px_rgba(239,68,68,0.92)]"
+                    : "bg-gradient-to-b from-red-900 to-red-950 shadow-inner"
                 }`}
-                title={powerOn ? "Apparatus Power: ON" : "Apparatus Power: OFF"}
+                title={powerOn ? "Power: ON" : "Power: OFF"}
               >
                 <div
                   className={`w-2 h-2 rounded-full ${
-                    powerOn ? "bg-amber-200/90" : "bg-zinc-400/30"
+                    powerOn ? "bg-amber-200/90" : "bg-red-800/40"
                   }`}
                 />
               </div>
             </div>
 
-            {/* 5. LOWER-LEFT FORWARD BIAS ROTARY KNOB (0–2 V) */}
+            {/* 5. LOWER CENTRE-LEFT FORWARD BIAS ROTARY KNOB (0–1 V. VDC) */}
             <div
-              style={{ left: "25.4%", top: "79%", width: "12.5%" }}
+              style={{ left: "38.2%", top: "80.5%", width: "11.8%" }}
               className="absolute -translate-x-1/2 -translate-y-1/2 z-10"
               onClick={(e) => e.stopPropagation()}
             >
               <PhysicalRotaryKnob
                 value={fwdVoltage}
-                max={2.0}
+                max={1.0}
                 coarseStep={0.02}
                 fineStep={0.005}
                 label="FORWARD BIAS"
+                sublabel="0–1 V. VDC"
                 onChange={setFwdVoltage}
               />
             </div>
 
-            {/* 6. LOWER-RIGHT REVERSE BIAS ROTARY KNOB (0–30 V) */}
+            {/* 6. LOWER CENTRE-RIGHT REVERSE BIAS ROTARY KNOB (0–30 V. VDC) */}
             <div
-              style={{ left: "74.6%", top: "79%", width: "12.5%" }}
+              style={{ left: "60.0%", top: "80.5%", width: "11.8%" }}
               className="absolute -translate-x-1/2 -translate-y-1/2 z-10"
               onClick={(e) => e.stopPropagation()}
             >
@@ -1103,7 +1027,21 @@ export default function DiodeCharacteristicApparatus({
                 coarseStep={0.5}
                 fineStep={0.1}
                 label="REVERSE BIAS"
+                sublabel="0–30 V. VDC"
                 onChange={setRevVoltage}
+              />
+            </div>
+
+            {/* 7. LOWER-RIGHT F.B. / R.B. DUAL METER RANGE SELECTOR SWITCH */}
+            <div
+              style={{ left: "77.8%", top: "80.0%" }}
+              className="absolute -translate-x-1/2 -translate-y-1/2 z-10"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <BiasToggleSwitch
+                mode={rangeMode}
+                ariaLabel={`Meter Range Selector (${rangeMode === "FB" ? "F.B. 15mA / 1.2V" : "R.B. 100uA / 30V"})`}
+                onToggle={() => setRangeMode((r) => (r === "FB" ? "RB" : "FB"))}
               />
             </div>
 
@@ -1246,7 +1184,7 @@ export default function DiodeCharacteristicApparatus({
               })()}
             </svg>
 
-            {/* 8. 12 EXPOSED 4MM BANANA JACK BINDING POSTS + STACKABLE PLUGS */}
+            {/* 8. 8 EXPOSED 4MM BANANA JACK BINDING POSTS + STACKABLE PLUGS */}
             {APPARATUS_TERMINALS.map((term) => {
               const attached = terminalConnectionsMap[term.id] || [];
               const isStart = wiringOrigin?.terminal.id === term.id;
@@ -1307,13 +1245,13 @@ export default function DiodeCharacteristicApparatus({
           {inspectedMeter && (
             <div
               onClick={(e) => e.stopPropagation()}
-              className={`absolute top-6 z-40 bg-zinc-950/95 backdrop-blur-md border-2 border-amber-500/70 rounded-2xl p-4 shadow-[0_20px_60px_rgba(0,0,0,0.9)] flex flex-col items-center ${
-                inspectedMeter === "voltmeter" ? "right-4 md:right-8" : "left-4 md:left-8"
-              }`}
+                className={`absolute top-6 z-40 bg-zinc-950/95 backdrop-blur-md border-2 border-amber-500/70 rounded-2xl p-4 shadow-[0_20px_60px_rgba(0,0,0,0.9)] flex flex-col items-center ${
+                  inspectedMeter === "voltmeter" ? "left-4 md:left-8" : "right-4 md:right-8"
+                }`}
             >
               <div className="w-full flex items-center justify-between mb-1 pb-1.5 border-b border-zinc-800">
                 <span className="text-xs font-mono font-bold text-amber-300 uppercase tracking-wider">
-                  {inspectedMeter === "ammeter" ? "Ammeter Inspection View" : "Voltmeter Inspection View"}
+                  {inspectedMeter === "ammeter" ? "Current Meter Inspection" : "Voltmeter Inspection"}
                 </span>
                 <button
                   type="button"
@@ -1329,7 +1267,7 @@ export default function DiodeCharacteristicApparatus({
                 kind={inspectedMeter}
                 measuredSI={inspectedMeter === "ammeter" ? ammeterCurrentSI : voltmeterVoltageSI}
                 fullScaleSI={inspectedMeter === "ammeter" ? amFullScaleSI : vmFullScaleSI}
-                selectedRangeLabel={inspectedMeter === "ammeter" ? ammeterRange : voltmeterRange}
+                selectedRangeLabel={inspectedMeter === "ammeter" ? amRangeLabel : vmRangeLabel}
                 zeroErrorFraction={
                   inspectedMeter === "ammeter"
                     ? modelConfig.amZeroErrFrac ?? 0
