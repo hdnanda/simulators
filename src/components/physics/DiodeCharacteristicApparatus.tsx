@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useId, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   CircuitWire,
   ComponentBranch,
@@ -371,7 +371,6 @@ export default function DiodeCharacteristicApparatus({
   modelConfig,
   sessionSeed,
 }: DiodeCharacteristicApparatusProps) {
-  const uid = useId().replace(/:/g, "");
   const containerRef = useRef<HTMLDivElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
 
@@ -671,17 +670,17 @@ export default function DiodeCharacteristicApparatus({
     return map;
   }, [cables]);
 
-  // Compute flexible drooping cable Bezier geometry
-  const getCableGeometry = (p1: { x: number; y: number }, p2: { x: number; y: number }, idx: number) => {
-    const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
-    const sag = Math.min(115, 38 + dist * 0.22 + (idx % 3) * 14);
-    const sway = ((idx % 2 === 0 ? 1 : -1) * (idx % 4)) * 7;
-    const c1x = p1.x + (p2.x - p1.x) * 0.28 + sway;
-    const c1y = p1.y + sag;
-    const c2x = p1.x + (p2.x - p1.x) * 0.72 + sway;
-    const c2y = p2.y + sag;
-    // Cubic bezier midpoint (t = 0.5)
-    const midX = 0.125 * p1.x + 0.375 * c1x + 0.375 * c2x + 0.125 * p2.x;
+  // Clean lightweight stepped-Bezier wire geometry matching CircuitWorkbench sandbox style (no gravitational sag)
+  const getWireGeometry = (p1: { x: number; y: number }, p2: { x: number; y: number }, idx: number) => {
+    const dx = p2.x - p1.x;
+    const dy = p2.y - p1.y;
+    const midX = p1.x + dx / 2;
+    // Slight gentle arc only when terminals share nearly the same horizontal line so wires stay gently curved and non-overlapping
+    const bowY = Math.abs(dy) < 22 ? (idx % 2 === 0 ? -1 : 1) * (16 + (idx % 3) * 6) : 0;
+    const c1x = midX;
+    const c1y = p1.y + bowY;
+    const c2x = midX;
+    const c2y = p2.y + bowY;
     const midY = 0.125 * p1.y + 0.375 * c1y + 0.375 * c2y + 0.125 * p2.y;
     return {
       d: `M ${p1.x} ${p1.y} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${p2.x} ${p2.y}`,
@@ -1045,17 +1044,11 @@ export default function DiodeCharacteristicApparatus({
               />
             </div>
 
-            {/* 7. FLEXIBLE PATCH CABLES SVG LAYER (Rendered above faceplate, below enlarged meter view) */}
+            {/* 7. CLEAN LIGHTWEIGHT WIRE SVG LAYER (Matching electrical sandbox Bezier wire style) */}
             <svg
               viewBox="0 0 920 560"
               className="absolute inset-0 w-full h-full pointer-events-none z-20 overflow-visible"
             >
-              <defs>
-                <filter id={`cable-shadow-${uid}`} x="-20%" y="-20%" width="140%" height="140%">
-                  <feDropShadow dx="0" dy="4" stdDeviation="2.5" floodColor="#000000" floodOpacity="0.45" />
-                </filter>
-              </defs>
-
               {cables.map((cable, idx) => {
                 const fromT = APPARATUS_TERMINALS.find(
                   (t) => t.componentId === cable.from.componentId && t.terminalId === cable.from.terminalId
@@ -1065,7 +1058,7 @@ export default function DiodeCharacteristicApparatus({
                 );
                 if (!fromT || !toT) return null;
 
-                const geom = getCableGeometry(fromT, toT, idx);
+                const geom = getWireGeometry(fromT, toT, idx);
                 const isSel = selectedCableId === cable.id;
 
                 return (
@@ -1080,39 +1073,30 @@ export default function DiodeCharacteristicApparatus({
                     {/* Wide invisible click hitbox */}
                     <path d={geom.d} fill="none" stroke="transparent" strokeWidth="18" />
 
-                    {/* Selection halo */}
+                    {/* Selection highlight halo */}
                     {isSel && (
                       <path
                         d={geom.d}
                         fill="none"
-                        stroke="#f59e0b"
-                        strokeWidth="8.5"
+                        stroke="#38bdf8"
+                        strokeWidth="6"
                         strokeLinecap="round"
-                        opacity="0.85"
+                        opacity="0.55"
                       />
                     )}
 
-                    {/* Insulated flexible cable body */}
+                    {/* Clean thin wire stroke retaining selected lead color */}
                     <path
                       d={geom.d}
                       fill="none"
                       stroke={cable.color}
-                      strokeWidth="4.8"
-                      strokeLinecap="round"
-                      filter={`url(#cable-shadow-${uid})`}
-                    />
-                    {/* Subtle specular sheen along lead */}
-                    <path
-                      d={geom.d}
-                      fill="none"
-                      stroke="rgba(255,255,255,0.28)"
-                      strokeWidth="1.2"
+                      strokeWidth={isSel ? 3.5 : 2.5}
                       strokeLinecap="round"
                     />
 
-                    {/* Banana plug collars at endpoints */}
-                    <circle cx={fromT.x} cy={fromT.y} r="6" fill={cable.color} stroke="#111827" strokeWidth="1.2" />
-                    <circle cx={toT.x} cy={toT.y} r="6" fill={cable.color} stroke="#111827" strokeWidth="1.2" />
+                    {/* Terminal lugs at endpoints matching sandbox */}
+                    <circle cx={fromT.x} cy={fromT.y} r="4.5" fill={cable.color} stroke="#111827" strokeWidth="1" />
+                    <circle cx={toT.x} cy={toT.y} r="4.5" fill={cable.color} stroke="#111827" strokeWidth="1" />
 
                     {/* Selected Cable Action Controls: Move End 1, Delete, Move End 2 */}
                     {isSel && (
@@ -1160,25 +1144,24 @@ export default function DiodeCharacteristicApparatus({
                 );
               })}
 
-              {/* In-progress flexible cable rubberband */}
+              {/* In-progress clean thin wire rubberband */}
               {wiringOrigin && (() => {
                 const startT = wiringOrigin.terminal;
                 const dragColor =
                   wiringOrigin.fixedColor ||
                   CABLE_COLORS[(selectedColorIdx + cables.length) % CABLE_COLORS.length].hex;
-                const geom = getCableGeometry(startT, cursorLogical, cables.length);
+                const geom = getWireGeometry(startT, cursorLogical, cables.length);
                 return (
                   <g>
                     <path
                       d={geom.d}
                       fill="none"
                       stroke={dragColor}
-                      strokeWidth="4.5"
-                      strokeDasharray="7 5"
+                      strokeWidth="2.5"
+                      strokeDasharray="5 4"
                       strokeLinecap="round"
-                      opacity="0.9"
                     />
-                    <circle cx={cursorLogical.x} cy={cursorLogical.y} r="6" fill={dragColor} stroke="#fff" strokeWidth="1.5" />
+                    <circle cx={cursorLogical.x} cy={cursorLogical.y} r="4.5" fill={dragColor} stroke="#fff" strokeWidth="1" />
                   </g>
                 );
               })()}
