@@ -20,7 +20,7 @@ export interface ApparatusModelConfig {
   ammeterR10mA?: number;       // Default 5.0 Ohm
   ammeterR1mA?: number;        // Default 50.0 Ohm
   voltmeterR2V?: number;       // Default 20000 Ohm
-  voltmeterR100V?: number;     // Default 250000 Ohm
+  voltmeterR30V?: number;      // Default 150000 Ohm
   amZeroErrFrac?: number;      // Deterministic mechanical needle zero offset fraction
   vmZeroErrFrac?: number;
 }
@@ -143,7 +143,7 @@ export const APPARATUS_TERMINALS: ApparatusTerminalSpec[] = [
     panelLabel: "K",
     ariaLabel: "Lower Diode Cathode (K)",
   },
-  // 0-100V DC Supply (Lower Right)
+  // 0-30V DC Supply (Lower Right)
   {
     id: "rev_pos",
     componentId: "rev_supply",
@@ -152,7 +152,7 @@ export const APPARATUS_TERMINALS: ApparatusTerminalSpec[] = [
     y: 368,
     polarity: "pos",
     panelLabel: "+",
-    ariaLabel: "0–100V DC Output Positive (+)",
+    ariaLabel: "0–30V DC Output Positive (+)",
   },
   {
     id: "rev_neg",
@@ -162,7 +162,7 @@ export const APPARATUS_TERMINALS: ApparatusTerminalSpec[] = [
     y: 476,
     polarity: "neg",
     panelLabel: "−",
-    ariaLabel: "0–100V DC Output Negative (−)",
+    ariaLabel: "0–30V DC Output Negative (−)",
   },
 ];
 
@@ -444,7 +444,7 @@ export default function DiodeCharacteristicApparatus({
   // Apparatus hardware state (reset on new sessionSeed)
   const [powerOn, setPowerOn] = useState<boolean>(false);
   const [ammeterRange, setAmmeterRange] = useState<"10mA" | "1mA">("10mA");
-  const [voltmeterRange, setVoltmeterRange] = useState<"2V" | "100V">("2V");
+  const [voltmeterRange, setVoltmeterRange] = useState<"2V" | "30V">("2V");
   const [fwdVoltage, setFwdVoltage] = useState<number>(0);
   const [revVoltage, setRevVoltage] = useState<number>(0);
 
@@ -650,7 +650,7 @@ export default function DiodeCharacteristicApparatus({
     const voltmeterR =
       voltmeterRange === "2V"
         ? modelConfig.voltmeterR2V ?? 20000
-        : modelConfig.voltmeterR100V ?? 250000;
+        : modelConfig.voltmeterR30V ?? 150000;
 
     const branches: ComponentBranch[] = [
       {
@@ -668,7 +668,7 @@ export default function DiodeCharacteristicApparatus({
         termA: "rev_supply:pos",
         termB: "rev_supply:neg",
         voltage: powerOn ? revVoltage : 0,
-        internalR: modelConfig.revSupplyInternalR ?? 4700,
+        internalR: modelConfig.revSupplyInternalR ?? 1500,
         isOpen: !powerOn,
       },
       {
@@ -707,7 +707,7 @@ export default function DiodeCharacteristicApparatus({
   const ammeterCurrentSI = simulationResult.meterReadings.ammeterCurrents["ammeter"] || 0;
   const voltmeterVoltageSI = simulationResult.meterReadings.voltmeterVoltages["voltmeter"] || 0;
   const amFullScaleSI = ammeterRange === "10mA" ? 0.01 : 0.001;
-  const vmFullScaleSI = voltmeterRange === "2V" ? 2.0 : 100.0;
+  const vmFullScaleSI = voltmeterRange === "2V" ? 2.0 : 30.0;
 
   // Count stacked banana plugs at each terminal
   const terminalConnectionsMap = useMemo(() => {
@@ -920,22 +920,22 @@ export default function DiodeCharacteristicApparatus({
               <polyline points="750,275 750,326" fill="none" stroke="#18181b" strokeWidth="1.6" />
 
               {/* Polarity Labels Around Voltmeter & Ammeter Terminals */}
-              <text x="148" y="326" fill="#18181b" fontSize="14" fontFamily="sans-serif" fontWeight="800" textAnchor="middle" dominantBaseline="central">+</text>
-              <text x="292" y="326" fill="#18181b" fontSize="15" fontFamily="sans-serif" fontWeight="800" textAnchor="middle" dominantBaseline="central">−</text>
-              <text x="628" y="326" fill="#18181b" fontSize="14" fontFamily="sans-serif" fontWeight="800" textAnchor="middle" dominantBaseline="central">+</text>
-              <text x="772" y="326" fill="#18181b" fontSize="15" fontFamily="sans-serif" fontWeight="800" textAnchor="middle" dominantBaseline="central">−</text>
+              <text x="140" y="326" fill="#18181b" fontSize="14" fontFamily="sans-serif" fontWeight="800" textAnchor="middle" dominantBaseline="central">+</text>
+              <text x="300" y="326" fill="#18181b" fontSize="15" fontFamily="sans-serif" fontWeight="800" textAnchor="middle" dominantBaseline="central">−</text>
+              <text x="620" y="326" fill="#18181b" fontSize="14" fontFamily="sans-serif" fontWeight="800" textAnchor="middle" dominantBaseline="central">+</text>
+              <text x="780" y="326" fill="#18181b" fontSize="15" fontFamily="sans-serif" fontWeight="800" textAnchor="middle" dominantBaseline="central">−</text>
 
               {/* Lower Left: 0-2V DC OUTPUT Label & +/- */}
-              <text x="68" y="368" fill="#18181b" fontSize="14" fontFamily="sans-serif" fontWeight="800" textAnchor="middle" dominantBaseline="central">+</text>
+              <text x="62" y="368" fill="#18181b" fontSize="14" fontFamily="sans-serif" fontWeight="800" textAnchor="middle" dominantBaseline="central">+</text>
               <text x="92" y="416" fill="#18181b" fontSize="11.5" fontFamily="sans-serif" fontWeight="800" textAnchor="middle">0–2V DC</text>
               <text x="92" y="431" fill="#18181b" fontSize="11.5" fontFamily="sans-serif" fontWeight="800" textAnchor="middle">OUTPUT</text>
-              <text x="68" y="476" fill="#18181b" fontSize="15" fontFamily="sans-serif" fontWeight="800" textAnchor="middle" dominantBaseline="central">−</text>
+              <text x="62" y="476" fill="#18181b" fontSize="15" fontFamily="sans-serif" fontWeight="800" textAnchor="middle" dominantBaseline="central">−</text>
 
-              {/* Lower Right: 0-100V DC OUTPUT Label & +/- */}
-              <text x="852" y="368" fill="#18181b" fontSize="14" fontFamily="sans-serif" fontWeight="800" textAnchor="middle" dominantBaseline="central">+</text>
-              <text x="828" y="416" fill="#18181b" fontSize="11.5" fontFamily="sans-serif" fontWeight="800" textAnchor="middle">0–100V DC</text>
+              {/* Lower Right: 0-30V DC OUTPUT Label & +/- */}
+              <text x="858" y="368" fill="#18181b" fontSize="14" fontFamily="sans-serif" fontWeight="800" textAnchor="middle" dominantBaseline="central">+</text>
+              <text x="828" y="416" fill="#18181b" fontSize="11.5" fontFamily="sans-serif" fontWeight="800" textAnchor="middle">0–30V DC</text>
               <text x="828" y="431" fill="#18181b" fontSize="11.5" fontFamily="sans-serif" fontWeight="800" textAnchor="middle">OUTPUT</text>
-              <text x="852" y="476" fill="#18181b" fontSize="15" fontFamily="sans-serif" fontWeight="800" textAnchor="middle" dominantBaseline="central">−</text>
+              <text x="858" y="476" fill="#18181b" fontSize="15" fontFamily="sans-serif" fontWeight="800" textAnchor="middle" dominantBaseline="central">−</text>
 
               {/* Upper Diode Schematic Symbol (Anode A on left -> Cathode K on right) */}
               <g>
@@ -1006,7 +1006,7 @@ export default function DiodeCharacteristicApparatus({
               />
             </div>
 
-            {/* 3. UPPER-CENTER RANGE SELECTORS (Left: 2V/100V Voltmeter, Right: 10mA/1mA Ammeter) */}
+            {/* 3. UPPER-CENTER RANGE SELECTORS (Left: 2V/30V Voltmeter, Right: 10mA/1mA Ammeter) */}
             <div
               style={{ left: "44.8%", top: "28.5%" }}
               className="absolute -translate-x-1/2 -translate-y-1/2 z-10"
@@ -1014,9 +1014,9 @@ export default function DiodeCharacteristicApparatus({
             >
               <RangeToggleSwitch
                 topLabel="2V"
-                bottomLabel="100V"
+                bottomLabel="30V"
                 value={voltmeterRange === "2V" ? "top" : "bottom"}
-                onToggle={() => setVoltmeterRange((r) => (r === "2V" ? "100V" : "2V"))}
+                onToggle={() => setVoltmeterRange((r) => (r === "2V" ? "30V" : "2V"))}
               />
             </div>
 
@@ -1091,7 +1091,7 @@ export default function DiodeCharacteristicApparatus({
               />
             </div>
 
-            {/* 6. LOWER-RIGHT REVERSE BIAS ROTARY KNOB (0–100 V) */}
+            {/* 6. LOWER-RIGHT REVERSE BIAS ROTARY KNOB (0–30 V) */}
             <div
               style={{ left: "74.6%", top: "79%", width: "12.5%" }}
               className="absolute -translate-x-1/2 -translate-y-1/2 z-10"
@@ -1099,9 +1099,9 @@ export default function DiodeCharacteristicApparatus({
             >
               <PhysicalRotaryKnob
                 value={revVoltage}
-                max={100.0}
-                coarseStep={1.0}
-                fineStep={0.25}
+                max={30.0}
+                coarseStep={0.5}
+                fineStep={0.1}
                 label="REVERSE BIAS"
                 onChange={setRevVoltage}
               />

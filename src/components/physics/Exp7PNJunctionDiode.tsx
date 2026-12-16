@@ -27,8 +27,8 @@ export default function Exp7PNJunctionDiode({ sessionSeed }: Exp7Props) {
     const baseIs = 1.8e-8 + pseudo(1) * 1.0e-8;
     const baseN = 1.86 + pseudo(2) * 0.14;
     const baseRs = 2.6 + pseudo(3) * 1.2;
-    const baseRleak = 1.1e6 + pseudo(4) * 0.45e6;
-    const baseVbr = 58 + pseudo(5) * 16; // 58 V to 74 V breakdown threshold within 0-100 V capability
+    const baseRleak = 4.5e5 + pseudo(4) * 2.5e5;
+    const baseVbr = 18.0 + pseudo(5) * 4.5; // 18.0 V to 22.5 V breakdown threshold within 0-30 V capability
 
     // Independent matched test branches with tiny physical specimen tolerance (+/- 2%)
     const matchDelta = 0.98 + pseudo(6) * 0.04;
@@ -45,8 +45,8 @@ export default function Exp7PNJunctionDiode({ sessionSeed }: Exp7Props) {
         Rs: Number(baseRs.toFixed(2)),
         Rleak: Math.round(baseRleak),
         Vbr: Number(baseVbr.toFixed(1)),
-        Ibr: 1.0e-5,
-        VbrSlope: 1.5,
+        Ibr: 1.5e-5,
+        VbrSlope: 0.65,
       },
       diodeRevParams: {
         Is: Number((baseIs * matchDelta).toExponential(3)),
@@ -55,15 +55,15 @@ export default function Exp7PNJunctionDiode({ sessionSeed }: Exp7Props) {
         Rs: Number((baseRs * matchDelta).toFixed(2)),
         Rleak: Math.round(baseRleak / matchDelta),
         Vbr: Number((baseVbr + (pseudo(11) - 0.5) * 1.6).toFixed(1)),
-        Ibr: 1.0e-5,
-        VbrSlope: 1.5,
+        Ibr: 1.5e-5,
+        VbrSlope: 0.65,
       },
       fwdSupplyInternalR: 130,
-      revSupplyInternalR: 4700,
+      revSupplyInternalR: 1500,
       ammeterR10mA: 5.0,
       ammeterR1mA: 50.0,
       voltmeterR2V: 20000,
-      voltmeterR100V: 250000,
+      voltmeterR30V: 150000,
       amZeroErrFrac: amZero,
       vmZeroErrFrac: vmZero,
     };
@@ -199,7 +199,7 @@ export default function Exp7PNJunctionDiode({ sessionSeed }: Exp7Props) {
             defaultOrigin={{ x: 600, y: 100 }}
             defaultXTitle="Reverse Voltage Vr (V)"
             defaultYTitle="Reverse Current Ir (mA)"
-            defaultXScale="10 V"
+            defaultXScale="5 V"
             defaultYScale="0.1 mA"
           />
         </div>

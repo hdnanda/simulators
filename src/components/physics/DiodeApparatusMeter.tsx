@@ -8,6 +8,8 @@ export interface DualScaleSpec {
   minorPerMajor: number;
   outerLabels: string[];
   innerLabels: string[];
+  innerMajorSegments?: number;
+  innerMinorPerMajor?: number;
 }
 
 export const METER_SCALE_CONFIG: Record<"ammeter" | "voltmeter", DualScaleSpec> = {
@@ -21,17 +23,19 @@ export const METER_SCALE_CONFIG: Record<"ammeter" | "voltmeter", DualScaleSpec> 
   voltmeter: {
     symbol: "V",
     majorSegments: 4,
-    minorPerMajor: 10, // 40 minor divisions -> 0.05 V/div on 2 V, 2.5 V/div on 100 V
+    minorPerMajor: 10, // 40 minor divisions on outer 2 V scale -> 0.05 V/div
     outerLabels: ["0", ".5", "1", "1.5", "2"],
-    innerLabels: ["0", "25", "50", "75", "100"],
+    innerMajorSegments: 6,
+    innerMinorPerMajor: 5, // 30 minor divisions on inner 30 V scale -> 1 V/div
+    innerLabels: ["0", "5", "10", "15", "20", "25", "30"],
   },
 };
 
 interface DiodeApparatusMeterProps {
   kind: "ammeter" | "voltmeter";
   measuredSI: number; // Amps or Volts (signed)
-  fullScaleSI: number; // 0.010 / 0.001 for ammeter; 2.0 / 100.0 for voltmeter
-  selectedRangeLabel: string; // e.g. "10 mA", "1 mA", "2 V", "100 V"
+  fullScaleSI: number; // 0.010 / 0.001 for ammeter; 2.0 / 30.0 for voltmeter
+  selectedRangeLabel: string; // e.g. "10 mA", "1 mA", "2 V", "30 V"
   zeroErrorFraction?: number; // Mechanical zero offset as fraction of full-scale arc (e.g. +/- 0.01)
   diameter?: number; // Rendered SVG square size when not responsive
   responsive?: boolean;
@@ -72,17 +76,18 @@ export default function DiodeApparatusMeter({
   }
 
   // Normalized 220x220 viewBox coordinate space so panel and enlarged views share identical tick geometry
+  const hasSplitInnerScale = Boolean(spec.innerMajorSegments && spec.innerMinorPerMajor);
   const vb = 220;
   const cx = 110;
   const cy = 122;
   const outerBezelR = 104;
   const faceR = 90;
-  const scaleR = 76;
-  const mirrorR = 61;
+  const scaleR = hasSplitInnerScale ? 73 : 76;
+  const mirrorR = hasSplitInnerScale ? 51 : 61;
 
-  const ticks = useMemo(() => {
-    const total = spec.majorSegments * spec.minorPerMajor;
-    const arr: {
+  const { ticks, innerTicks } = useMemo(() => {
+    const outerTotal = spec.majorSegments * spec.minorPerMajor;
+    const outerArr: {
       x1: number;
       y1: number;
       x2: number;
@@ -97,29 +102,39 @@ export default function DiodeApparatusMeter({
       iy: number;
     }[] = [];
 
-    for (let i = 0; i <= total; i++) {
-      const f = i / total;
+    for (let i = 0; i <= outerTotal; i++) {
+      const f = i / outerTotal;
       const deg = startAngle + f * spanDeg;
       const rad = ((deg - 90) * Math.PI) / 180;
       const isMajor = i % spec.minorPerMajor === 0;
       const isHalf = !isMajor && i % (spec.minorPerMajor / 2) === 0;
-      const len = isMajor ? 10 : isHalf ? 7 : 4.5;
+      const len = hasSplitInnerScale
+        ? isMajor
+          ? 7.5
+          : isHalf
+          ? 5.5
+          : 3.5
+        : isMajor
+        ? 10
+        : isHalf
+        ? 7
+        : 4.5;
 
-      const x1 = cx + (scaleR - len) * Math.cos(rad);
-      const y1 = cy + (scaleR - len) * Math.sin(rad);
-      const x2 = cx + scaleR * Math.cos(rad);
-      const y2 = cy + scaleR * Math.sin(rad);
+      const x1 = hasSplitInnerScale ? cx + scaleR * Math.cos(rad) : cx + (scaleR - len) * Math.cos(rad);
+      const y1 = hasSplitInnerScale ? cy + scaleR * Math.sin(rad) : cy + (scaleR - len) * Math.sin(rad);
+      const x2 = hasSplitInnerScale ? cx + (scaleR + len) * Math.cos(rad) : cx + scaleR * Math.cos(rad);
+      const y2 = hasSplitInnerScale ? cy + (scaleR + len) * Math.sin(rad) : cy + scaleR * Math.sin(rad);
 
       const outerIdx = isMajor ? i / spec.minorPerMajor : -1;
       const outerLabel = outerIdx >= 0 ? spec.outerLabels[outerIdx] : undefined;
-      const innerLabel = outerIdx >= 0 ? spec.innerLabels[outerIdx] : undefined;
+      const innerLabel = !hasSplitInnerScale && outerIdx >= 0 ? spec.innerLabels[outerIdx] : undefined;
 
-      const ox = cx + (scaleR + 8.5) * Math.cos(rad);
-      const oy = cy + (scaleR + 8.5) * Math.sin(rad);
+      const ox = cx + (scaleR + (hasSplitInnerScale ? 13 : 8.5)) * Math.cos(rad);
+      const oy = cy + (scaleR + (hasSplitInnerScale ? 13 : 8.5)) * Math.sin(rad);
       const ix = cx + (scaleR - 18) * Math.cos(rad);
       const iy = cy + (scaleR - 18) * Math.sin(rad);
 
-      arr.push({
+      outerArr.push({
         x1,
         y1,
         x2,
@@ -134,8 +149,53 @@ export default function DiodeApparatusMeter({
         iy,
       });
     }
-    return arr;
-  }, [spec, startAngle, spanDeg]);
+
+    const innerArr: {
+      x1: number;
+      y1: number;
+      x2: number;
+      y2: number;
+      isMajor: boolean;
+      innerLabel?: string;
+      ix: number;
+      iy: number;
+    }[] = [];
+
+    if (hasSplitInnerScale && spec.innerMajorSegments && spec.innerMinorPerMajor) {
+      const innerTotal = spec.innerMajorSegments * spec.innerMinorPerMajor;
+      for (let i = 0; i <= innerTotal; i++) {
+        const f = i / innerTotal;
+        const deg = startAngle + f * spanDeg;
+        const rad = ((deg - 90) * Math.PI) / 180;
+        const isMajor = i % spec.innerMinorPerMajor === 0;
+        const len = isMajor ? 7.5 : 4;
+
+        const x1 = cx + (scaleR - len) * Math.cos(rad);
+        const y1 = cy + (scaleR - len) * Math.sin(rad);
+        const x2 = cx + scaleR * Math.cos(rad);
+        const y2 = cy + scaleR * Math.sin(rad);
+
+        const innerIdx = isMajor ? i / spec.innerMinorPerMajor : -1;
+        const innerLabel = innerIdx >= 0 ? spec.innerLabels[innerIdx] : undefined;
+
+        const ix = cx + (scaleR - 14.5) * Math.cos(rad);
+        const iy = cy + (scaleR - 14.5) * Math.sin(rad);
+
+        innerArr.push({
+          x1,
+          y1,
+          x2,
+          y2,
+          isMajor,
+          innerLabel,
+          ix,
+          iy,
+        });
+      }
+    }
+
+    return { ticks: outerArr, innerTicks: innerArr };
+  }, [spec, startAngle, spanDeg, hasSplitInnerScale, scaleR]);
 
   // Precompute semi-circular upper window clip path and lower black housing shroud path
   const shroudTopY = cy - 6;
@@ -260,7 +320,7 @@ export default function DiodeApparatusMeter({
 
           {/* Fine Dual-Scale Graduations & Engraved Numbers */}
           {ticks.map((t, idx) => (
-            <g key={idx}>
+            <g key={`o-${idx}`}>
               <line
                 x1={t.x1}
                 y1={t.y1}
@@ -274,7 +334,7 @@ export default function DiodeApparatusMeter({
                   x={t.ox}
                   y={t.oy}
                   fill="#111827"
-                  fontSize="8.5"
+                  fontSize={hasSplitInnerScale ? "8" : "8.5"}
                   fontFamily="sans-serif"
                   fontWeight="700"
                   textAnchor="middle"
@@ -291,6 +351,32 @@ export default function DiodeApparatusMeter({
                   fontSize="7"
                   fontFamily="sans-serif"
                   fontWeight="600"
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                >
+                  {t.innerLabel}
+                </text>
+              )}
+            </g>
+          ))}
+          {innerTicks.map((t, idx) => (
+            <g key={`i-${idx}`}>
+              <line
+                x1={t.x1}
+                y1={t.y1}
+                x2={t.x2}
+                y2={t.y2}
+                stroke="#374151"
+                strokeWidth={t.isMajor ? 1.35 : 0.65}
+              />
+              {t.innerLabel && (
+                <text
+                  x={t.ix}
+                  y={t.iy}
+                  fill="#374151"
+                  fontSize="6.8"
+                  fontFamily="sans-serif"
+                  fontWeight="700"
                   textAnchor="middle"
                   dominantBaseline="central"
                 >
@@ -396,7 +482,7 @@ export default function DiodeApparatusMeter({
         />
       </svg>
 
-      {enlarged ? (
+      {enlarged && (
         <div className="mt-2 px-3 py-1 rounded bg-zinc-900 border border-zinc-700 text-[11px] font-mono text-zinc-200 flex items-center gap-2">
           <span className="w-2 h-2 rounded-full bg-amber-400" />
           <span>Active Selector Range:</span>
@@ -409,12 +495,8 @@ export default function DiodeApparatusMeter({
                 : "0.2 mA / div"
               : selectedRangeLabel === "2 V"
               ? "0.05 V / div"
-              : "2.5 V / div"}
+              : "1 V / div"}
           </span>
-        </div>
-      ) : (
-        <div className="mt-1 text-[9px] font-mono text-zinc-700/90 group-hover:text-zinc-900 transition tracking-tight">
-          Click meter face to zoom
         </div>
       )}
     </div>
