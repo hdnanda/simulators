@@ -4,7 +4,7 @@ import React from "react";
 
 interface ResistanceBoxProps {
   label: string;
-  type: "standard" | "high" | "shunt";
+  type: "standard" | "high" | "shunt" | "conversion_high" | "fractional_shunt";
   activePlugs: Set<number>; // indices of plugs that are PULLED OUT
   onTogglePlug: (index: number) => void;
   disabled?: boolean;
@@ -14,6 +14,8 @@ interface ResistanceBoxProps {
 export const STANDARD_PLUG_VALUES = [1, 2, 2, 5, 10, 20, 20, 50];
 export const HIGH_PLUG_VALUES = [500, 1000, 2000, 2000, 5000, 10000];
 export const SHUNT_PLUG_VALUES = [5, 10, 20, 20, 50, 100];
+export const HIGH_CONVERSION_PLUG_VALUES = [1, 2, 2, 5, 10, 20, 20, 50, 100, 200, 200, 500, 1000, 2000, 2000, 5000];
+export const FRACTIONAL_SHUNT_PLUG_VALUES = [0.01, 0.02, 0.02, 0.05, 0.1, 0.2, 0.2, 0.5, 1, 2, 2, 5];
 
 export default function ResistanceBoxControl({
   label,
@@ -28,7 +30,13 @@ export default function ResistanceBoxControl({
       ? HIGH_PLUG_VALUES
       : type === "shunt"
       ? SHUNT_PLUG_VALUES
+      : type === "conversion_high"
+      ? HIGH_CONVERSION_PLUG_VALUES
+      : type === "fractional_shunt"
+      ? FRACTIONAL_SHUNT_PLUG_VALUES
       : STANDARD_PLUG_VALUES;
+
+  const isDense = plugs.length > 8;
 
   return (
     <div className="bg-[#1f1610] border-2 border-[#422c1b] rounded-xl p-3 shadow-2xl w-full select-none">
@@ -72,7 +80,9 @@ export default function ResistanceBoxControl({
                   e.stopPropagation();
                   onTogglePlug(idx);
                 }}
-                className={`no-comp-drag group flex flex-col items-center justify-center min-w-[50px] px-1 h-16 rounded border transition-all ${
+                className={`no-comp-drag group flex flex-col items-center justify-center ${
+                  isDense ? "min-w-[44px] h-14 px-1" : "min-w-[50px] h-16 px-1"
+                } rounded border transition-all ${
                   isPulled
                     ? "bg-[#18110a] border-amber-500/60 shadow-[inset_0_0_8px_rgba(0,0,0,0.9)]"
                     : "bg-gradient-to-b from-[#3a2717] to-[#24170d] border-[#593b22] hover:border-amber-400"

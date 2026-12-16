@@ -9,7 +9,7 @@ interface VivaAccordionProps {
 }
 
 export default function VivaAccordion({ experimentId }: VivaAccordionProps) {
-  const vivaData: Record<ExperimentId, VivaQuestion[]> = {
+  const vivaData: Partial<Record<ExperimentId, VivaQuestion[]>> = {
     exp1_resistivity: [
       {
         question: "Q1. What is the fundamental condition for Ohm's Law to hold true?",

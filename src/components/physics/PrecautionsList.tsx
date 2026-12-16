@@ -9,7 +9,7 @@ interface PrecautionsListProps {
 }
 
 export default function PrecautionsList({ experimentId }: PrecautionsListProps) {
-  const precautionsMap: Record<ExperimentId, string[]> = {
+  const precautionsMap: Partial<Record<ExperimentId, string[]>> = {
     exp1_resistivity: [
       "The connections should be neat, clean, tight, and well-insulated.",
       "The key should be inserted only while taking readings to prevent excessive heating of the wire.",

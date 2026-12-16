@@ -14,17 +14,34 @@ export interface CircuitWire {
   to: TerminalRef;
 }
 
+export interface DiodeParams {
+  Is: number;      // Saturation current in Amps (e.g. 2e-8 for Si, 3e-6 for Ge)
+  n: number;       // Ideality factor (e.g. 1.9 for Si, 1.45 for Ge)
+  Vt?: number;     // Thermal voltage in Volts (default 0.02585 V at 300 K)
+  Rs: number;      // Series bulk resistance in Ohms
+  Rleak?: number;  // Reverse surface leakage resistance in Ohms
+}
+
 export interface ComponentBranch {
   id: string;
-  type: "resistor" | "voltage_source" | "meter_ammeter" | "meter_voltmeter" | "meter_galvanometer" | "switch";
-  termA: string; // e.g. "battery_123:pos"
-  termB: string; // e.g. "battery_123:neg"
-  nodeA?: number; // positive or terminal 1 node index
-  nodeB?: number; // negative or terminal 2 node index
+  type:
+    | "resistor"
+    | "voltage_source"
+    | "meter_ammeter"
+    | "meter_voltmeter"
+    | "meter_galvanometer"
+    | "switch"
+    | "diode";
+  termA: string; // e.g. "battery_123:pos" or "diode_123:anode"
+  termB: string; // e.g. "battery_123:neg" or "diode_123:cathode"
+  nodeA?: number; // positive / anode / terminal 1 node index
+  nodeB?: number; // negative / cathode / terminal 2 node index
+  nodeJ?: number; // internal junction node index for diode with Rs
   resistance?: number;
   voltage?: number;
   internalR?: number;
   isOpen?: boolean;
+  diodeParams?: DiodeParams;
 }
 
 export interface SolverResult {
@@ -129,14 +146,23 @@ export function solveCircuit(
     b.nodeB = clusterToNodeIdx[uf.find(b.termB)];
   });
 
+  // Allocate internal junction nodes for diodes (to model bulk series resistance Rs)
+  const diodes: ComponentBranch[] = [];
+  branches.forEach((b) => {
+    if (b.type === "diode") {
+      b.nodeJ = nextNodeId++;
+      diodes.push(b);
+    }
+  });
+
   const numNodes = nextNodeId; // node 0 is reference, nodes 1 to numNodes-1 are unknowns
 
   if (numNodes <= 1) {
     return result;
   }
 
-  // 2. Setup MNA System: [G  B] [v] = [i]
-  //                      [C  D] [j]   [e]
+  // 2. Setup MNA Base Linear System: [G  B] [v] = [i]
+  //                                  [C  D] [j]   [e]
   // Dimensions: (numNodes - 1) + numIdealVoltageSources
   const idealSources = voltageSources.filter(
     (vs) => !vs.internalR || vs.internalR <= 0.01
@@ -145,33 +171,39 @@ export function solveCircuit(
   const n = numNodes - 1;
   const size = n + m;
 
-  const A: number[][] = Array.from({ length: size }, () =>
+  const ABase: number[][] = Array.from({ length: size }, () =>
     new Array(size).fill(0)
   );
-  const Z: number[] = new Array(size).fill(0);
+  const ZBase: number[] = new Array(size).fill(0);
 
-  // Helper to add conductance between nodes u and v
-  const addConductance = (u: number, v: number, g: number) => {
+  // Helper to add conductance between nodes u and v on a given MNA matrix
+  const addConductanceTo = (mat: number[][], u: number, v: number, g: number) => {
     if (u === v) return;
-    if (u > 0) A[u - 1][u - 1] += g;
-    if (v > 0) A[v - 1][v - 1] += g;
+    if (u > 0) mat[u - 1][u - 1] += g;
+    if (v > 0) mat[v - 1][v - 1] += g;
     if (u > 0 && v > 0) {
-      A[u - 1][v - 1] -= g;
-      A[v - 1][u - 1] -= g;
+      mat[u - 1][v - 1] -= g;
+      mat[v - 1][u - 1] -= g;
     }
   };
 
-  // Stamp passive branches (Resistors, Meters, Switches)
+  // Stamp passive linear branches (Resistors, Meters, Switches, Diode series Rs)
   branches.forEach((b) => {
     if (b.type === "voltage_source") return;
+
+    if (b.type === "diode") {
+      const rs = Math.max(b.diodeParams?.Rs ?? 3.0, 0.1);
+      addConductanceTo(ABase, b.nodeA ?? 0, b.nodeJ ?? 0, 1 / rs);
+      return;
+    }
 
     let r = b.resistance ?? 1;
     if (b.type === "switch") {
       r = b.isOpen ? 1e9 : 0.005; // 5 milliohms closed, 1 Gigaohm open
     } else if (b.type === "meter_ammeter") {
-      r = 0.05; // 0.05 Ohm shunt
+      r = b.resistance ?? 0.05; // Default 0.05 Ohm shunt, overridable for mA / μA meters
     } else if (b.type === "meter_voltmeter") {
-      r = 10000; // 10 kOhm high resistance
+      r = b.resistance ?? 10000; // Default 10 kOhm, overridable for different V ranges
     } else if (b.type === "meter_galvanometer") {
       r = b.resistance || 80; // ~80 Ohm coil
     }
@@ -181,7 +213,7 @@ export function solveCircuit(
     }
 
     const g = 1 / Math.max(r, 0.001);
-    addConductance(b.nodeA ?? 0, b.nodeB ?? 0, g);
+    addConductanceTo(ABase, b.nodeA ?? 0, b.nodeB ?? 0, g);
   });
 
   // Stamp Voltage Sources
@@ -194,34 +226,40 @@ export function solveCircuit(
     if (internalR > 0.01) {
       // Real source with series internal resistance using Norton equivalent
       const g = 1 / internalR;
-      addConductance(u, v, g);
+      addConductanceTo(ABase, u, v, g);
       // Norton equivalent current injection: I = E / r
       const inVal = (vs.voltage || 0) * g;
-      if (u > 0) Z[u - 1] += inVal;
-      if (v > 0) Z[v - 1] -= inVal;
+      if (u > 0) ZBase[u - 1] += inVal;
+      if (v > 0) ZBase[v - 1] -= inVal;
     } else {
       // Ideal source MNA stamp
       const rIdx = n + idealIdx;
       idealIdx++;
       if (u > 0) {
-        A[u - 1][rIdx] += 1;
-        A[rIdx][u - 1] += 1;
+        ABase[u - 1][rIdx] += 1;
+        ABase[rIdx][u - 1] += 1;
       }
       if (v > 0) {
-        A[v - 1][rIdx] -= 1;
-        A[rIdx][v - 1] -= 1;
+        ABase[v - 1][rIdx] -= 1;
+        ABase[rIdx][v - 1] -= 1;
       }
-      Z[rIdx] = vs.voltage || 0;
+      ZBase[rIdx] = vs.voltage || 0;
     }
   });
 
-  // Regularize diagonal to prevent singular matrix on disconnected nodes
+  // Regularize diagonal to prevent singular matrix on disconnected/floating nodes
   for (let i = 0; i < n; i++) {
-    A[i][i] += 1e-9;
+    ABase[i][i] += 1e-10;
   }
 
-  // 3. Solve Linear System using Gaussian Elimination with Partial Pivoting
-  const X = solveLinearSystem(A, Z, size);
+  // 3. Solve System (Direct linear solve or Damped Newton-Raphson if diodes present)
+  let X: number[] | null = null;
+
+  if (diodes.length === 0) {
+    X = solveLinearSystem(ABase, ZBase, size);
+  } else {
+    X = solveNonlinearDiodeSystem(ABase, ZBase, size, n, diodes, addConductanceTo);
+  }
 
   if (!X) {
     return result; // Singular or unconnected
@@ -230,7 +268,7 @@ export function solveCircuit(
   // Node voltages (Node 0 is Ground = 0V)
   const nodeVoltages = [0];
   for (let i = 0; i < n; i++) {
-    nodeVoltages.push(X[i]);
+    nodeVoltages.push(Number.isFinite(X[i]) ? X[i] : 0);
   }
   result.nodeVoltages = nodeVoltages;
 
@@ -242,9 +280,17 @@ export function solveCircuit(
     const vB = nodeVoltages[v] || 0;
     const vDrop = vA - vB; // Positive means A is higher potential than B
 
+    if (b.type === "diode") {
+      const rs = Math.max(b.diodeParams?.Rs ?? 3.0, 0.1);
+      const vJ = nodeVoltages[b.nodeJ ?? 0] || 0;
+      const current = (vA - vJ) / rs;
+      result.branchCurrents[b.id] = current;
+      return;
+    }
+
     let r = b.resistance ?? 1;
-    if (b.type === "meter_ammeter") r = 0.05;
-    else if (b.type === "meter_voltmeter") r = 10000;
+    if (b.type === "meter_ammeter") r = b.resistance ?? 0.05;
+    else if (b.type === "meter_voltmeter") r = b.resistance ?? 10000;
     else if (b.type === "meter_galvanometer") r = b.resistance || 80;
     else if (b.type === "switch") r = b.isOpen ? 1e9 : 0.005;
 
@@ -261,6 +307,147 @@ export function solveCircuit(
   });
 
   return result;
+}
+
+/**
+ * Evaluates Shockley diode junction + surface leakage current and tangent conductance.
+ * Applies smooth C1 linear continuation above xMax to avoid floating-point overflow.
+ */
+function evalDiodeJunction(vj: number, params?: DiodeParams): { id: number; gd: number; vth: number; Is: number } {
+  const Is = params?.Is ?? 2.0e-8;
+  const n = params?.n ?? 1.9;
+  const Vt = params?.Vt ?? 0.02585;
+  const Rleak = params?.Rleak ?? 2.0e6;
+  const vth = Math.max(n * Vt, 1e-4);
+  const gLeak = 1 / Math.max(Rleak, 1000) + 1e-12;
+
+  const xMax = 35; // exp(35) ~ 1.58e15, completely safe in float64
+  const x = vj / vth;
+
+  if (x <= xMax) {
+    const expTerm = Math.exp(Math.max(x, -60));
+    const id = Is * (expTerm - 1) + vj * gLeak;
+    const gd = (Is / vth) * expTerm + gLeak;
+    return { id, gd, vth, Is };
+  } else {
+    const expLim = Math.exp(xMax);
+    const gExp = (Is / vth) * expLim;
+    const id = Is * (expLim - 1) + gExp * (vj - xMax * vth) + vj * gLeak;
+    const gd = gExp + gLeak;
+    return { id, gd, vth, Is };
+  }
+}
+
+/**
+ * SPICE pnjlim voltage-limiting step to keep Newton-Raphson globally convergent on steep exponentials.
+ */
+function pnjlim(vNew: number, vOld: number, vth: number, vCrit: number): number {
+  if (vNew > vCrit && Math.abs(vNew - vOld) > 2 * vth) {
+    if (vOld > 0) {
+      const arg = 1 + (vNew - vOld) / vth;
+      if (arg > 0) {
+        vNew = vOld + vtSafeLog(arg) * vth;
+      } else {
+        vNew = vCrit;
+      }
+    } else {
+      vNew = vth * Math.log(Math.max(vNew / vth, 1e-12));
+    }
+  }
+  if (vNew - vOld < -10) {
+    vNew = vOld - 10;
+  }
+  return vNew;
+}
+
+function vtSafeLog(val: number): number {
+  return Math.log(Math.max(val, 1e-12));
+}
+
+/**
+ * Iterative Damped Newton-Raphson solver using diode Norton companion models.
+ */
+function solveNonlinearDiodeSystem(
+  ABase: number[][],
+  ZBase: number[],
+  size: number,
+  _numUnknownNodes: number,
+  diodes: ComponentBranch[],
+  addConductanceTo: (mat: number[][], u: number, v: number, g: number) => void
+): number[] | null {
+  const MAX_ITERS = 80;
+  const vjPrev = new Array(diodes.length).fill(0);
+  let bestX: number[] | null = null;
+  let bestResidual = Infinity;
+
+  for (let iter = 0; iter < MAX_ITERS; iter++) {
+    const A = ABase.map((row) => [...row]);
+    const Z = [...ZBase];
+
+    const evals = diodes.map((d, idx) => {
+      const vj = vjPrev[idx];
+      const ev = evalDiodeJunction(vj, d.diodeParams);
+      const ieq = ev.id - ev.gd * vj;
+      const u = d.nodeJ ?? 0;
+      const v = d.nodeB ?? 0;
+
+      addConductanceTo(A, u, v, ev.gd);
+      if (u > 0) Z[u - 1] -= ieq;
+      if (v > 0) Z[v - 1] += ieq;
+
+      return { ev };
+    });
+
+    const X = solveLinearSystem(A, Z, size);
+    if (!X || X.some((val) => !Number.isFinite(val))) {
+      break;
+    }
+
+    let maxDv = 0;
+    let maxDi = 0;
+    const vjNext = new Array(diodes.length);
+
+    for (let k = 0; k < diodes.length; k++) {
+      const d = diodes[k];
+      const u = d.nodeJ ?? 0;
+      const v = d.nodeB ?? 0;
+      const vJ = u > 0 ? X[u - 1] : 0;
+      const vB = v > 0 ? X[v - 1] : 0;
+      const vjRaw = vJ - vB;
+
+      const { ev } = evals[k];
+      const dv = Math.abs(vjRaw - vjPrev[k]);
+      if (dv > maxDv) maxDv = dv;
+
+      // Nonlinear KCL discrepancy check
+      const idLinear = ev.id + ev.gd * (vjRaw - vjPrev[k]);
+      const idTrue = evalDiodeJunction(vjRaw, d.diodeParams).id;
+      const di = Math.abs(idLinear - idTrue);
+      if (di > maxDi) maxDi = di;
+
+      const vCrit = ev.vth * Math.log(Math.max(ev.vth / (Math.SQRT2 * ev.Is), 1e-6));
+      let limited = pnjlim(vjRaw, vjPrev[k], ev.vth, vCrit);
+      if (iter > 40) {
+        limited = 0.5 * limited + 0.5 * vjPrev[k];
+      }
+      vjNext[k] = limited;
+    }
+
+    if (maxDi < bestResidual) {
+      bestResidual = maxDi;
+      bestX = X;
+    }
+
+    if (maxDv < 1e-7 && maxDi < 1e-9) {
+      return X;
+    }
+
+    for (let k = 0; k < diodes.length; k++) {
+      vjPrev[k] = vjNext[k];
+    }
+  }
+
+  return bestX;
 }
 
 /**

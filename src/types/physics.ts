@@ -2,7 +2,9 @@ export type ExperimentId =
   | "exp1_resistivity"
   | "exp2_meter_bridge"
   | "exp3_series_parallel"
-  | "exp4_galvanometer";
+  | "exp4_galvanometer"
+  | "exp5_galvanometer_conversion"
+  | "exp7_pn_diode";
 
 export interface MaterialOption {
   id: string;

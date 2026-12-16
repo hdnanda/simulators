@@ -5,6 +5,7 @@ import {
   CircuitWire,
   TerminalRef,
   ComponentBranch,
+  DiodeParams,
   solveCircuit,
   SolverResult,
 } from "@/lib/circuitEngine";
@@ -13,6 +14,8 @@ import ResistanceBoxControl, {
   STANDARD_PLUG_VALUES,
   HIGH_PLUG_VALUES,
   SHUNT_PLUG_VALUES,
+  HIGH_CONVERSION_PLUG_VALUES,
+  FRACTIONAL_SHUNT_PLUG_VALUES,
 } from "./ResistanceBoxControl";
 import ScrewGauge from "./ScrewGauge";
 import {
@@ -43,6 +46,9 @@ export interface PlacedComponent {
     | "jockey"
     | "resistance_box"
     | "shunt_box"
+    | "shunt_wire"
+    | "diode"
+    | "resistor"
     | "screw_gauge";
   name: string;
   x: number;
@@ -51,16 +57,39 @@ export interface PlacedComponent {
   state?: {
     isOpen?: boolean; // Key
     rheostatPosition?: number; // 0-100%
+    rheostatMaxR?: number; // Ohms (default 30)
     pulledPlugs?: number[]; // indices of pulled plugs
     jockeyPosition?: number; // 0-100 cm
+    shuntLengthCm?: number; // 0-100 cm for shunt wire
+    resistancePerCm?: number; // Ohm/cm for shunt wire
     wireResistivity?: number;
     wireLengthCm?: number;
     wireDiameterMm?: number;
     resistance?: number;
+    resistorLabel?: string;
     voltage?: number;
+    isVariable?: boolean;
+    minVoltage?: number;
+    maxVoltage?: number;
+    voltageStep?: number;
     galvResistance?: number;
     galvFigureOfMerit?: number;
+    galvDivisions?: number;
+    showSpecPlate?: boolean;
     isCenterZero?: boolean;
+    boxType?: "standard" | "high" | "shunt" | "conversion_high" | "fractional_shunt";
+    meterMin?: number;
+    meterMax?: number;
+    meterLeastCount?: number;
+    meterUnit?: string;
+    meterSymbol?: "V" | "A" | "mA" | "μA" | "G";
+    meterMajorStep?: number;
+    meterMinorStepCount?: number;
+    meterScaleMultiplier?: number;
+    meterInternalR?: number;
+    diodeMaterial?: "Si" | "Ge";
+    diodePartNo?: string;
+    diodeParams?: DiodeParams;
     isExtra?: boolean; // plausible extra
   };
 }
@@ -80,6 +109,189 @@ interface CircuitWorkbenchProps {
   galvZeroError?: number;
   meterZeroErrorA?: number;
   meterZeroErrorV?: number;
+}
+
+/**
+ * Formats a small scientific number (like figure of merit k = 2.0e-5) using Unicode superscripts.
+ */
+function formatScientificSI(val: number): string {
+  if (!val || val === 0) return "0";
+  const exp = Math.floor(Math.log10(Math.abs(val)));
+  const mant = val / Math.pow(10, exp);
+  const supMap: Record<string, string> = {
+    "-": "⁻",
+    "0": "⁰",
+    "1": "¹",
+    "2": "²",
+    "3": "³",
+    "4": "⁴",
+    "5": "⁵",
+    "6": "⁶",
+    "7": "⁷",
+    "8": "⁸",
+    "9": "⁹",
+  };
+  const supExp = String(exp)
+    .split("")
+    .map((ch) => supMap[ch] || ch)
+    .join("");
+  return `${mant.toFixed(1)}×10${supExp}`;
+}
+
+/**
+ * Physical rotary voltage knob with radial scale marks and zero digital voltage readout.
+ */
+function RotaryVoltageKnob({
+  value,
+  min = 0,
+  max = 3.0,
+  step = 0.05,
+  onChange,
+}: {
+  value: number;
+  min?: number;
+  max?: number;
+  step?: number;
+  onChange: (nextVal: number) => void;
+}) {
+  const knobRef = useRef<SVGSVGElement | null>(null);
+  const draggingRef = useRef(false);
+
+  const range = max - min || 1;
+  const fraction = Math.min(Math.max((value - min) / range, 0), 1);
+  const angleDeg = -135 + fraction * 270;
+
+  const updateFromPointer = (clientX: number, clientY: number) => {
+    if (!knobRef.current) return;
+    const rect = knobRef.current.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2 + 4;
+    const dx = clientX - cx;
+    const dy = clientY - cy;
+    // Angle in degrees where 0 is straight up (-Y), -135 is bottom-left, +135 is bottom-right
+    let deg = Math.atan2(dx, -dy) * (180 / Math.PI);
+    deg = Math.max(-135, Math.min(135, deg));
+    const f = (deg + 135) / 270;
+    const rawVal = min + f * range;
+    const snapped = Math.round(rawVal / step) * step;
+    const clamped = Math.min(max, Math.max(min, Number(snapped.toFixed(4))));
+    onChange(clamped);
+  };
+
+  // Scale ticks: 6 major intervals, 5 minor ticks per interval
+  const majorCount = 6;
+  const minorPerMajor = 5;
+  const totalTicks = majorCount * minorPerMajor;
+
+  return (
+    <div className="no-comp-drag flex flex-col items-center pt-1 select-none">
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onChange(Math.max(min, Number((value - step).toFixed(4))));
+          }}
+          className="w-5 h-5 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 text-xs font-mono leading-none flex items-center justify-center"
+          title="Decrease supply output"
+        >
+          −
+        </button>
+
+        <svg
+          ref={knobRef}
+          width="112"
+          height="98"
+          viewBox="0 0 112 98"
+          className="cursor-pointer touch-none"
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            draggingRef.current = true;
+            (e.currentTarget as SVGSVGElement).setPointerCapture?.(e.pointerId);
+            updateFromPointer(e.clientX, e.clientY);
+          }}
+          onPointerMove={(e) => {
+            if (!draggingRef.current) return;
+            e.stopPropagation();
+            updateFromPointer(e.clientX, e.clientY);
+          }}
+          onPointerUp={(e) => {
+            draggingRef.current = false;
+            (e.currentTarget as SVGSVGElement).releasePointerCapture?.(e.pointerId);
+          }}
+        >
+          {Array.from({ length: totalTicks + 1 }, (_, i) => {
+            const frac = i / totalTicks;
+            const deg = -135 + frac * 270;
+            const rad = ((deg - 90) * Math.PI) / 180;
+            const isMajor = i % minorPerMajor === 0;
+            const rOuter = 38;
+            const rInner = isMajor ? 31 : 34;
+            const cx = 56;
+            const cy = 53;
+            const x1 = cx + rInner * Math.cos(rad);
+            const y1 = cy + rInner * Math.sin(rad);
+            const x2 = cx + rOuter * Math.cos(rad);
+            const y2 = cy + rOuter * Math.sin(rad);
+            const tickVal = min + frac * range;
+            const labelR = 45;
+            const lx = cx + labelR * Math.cos(rad);
+            const ly = cy + labelR * Math.sin(rad);
+
+            return (
+              <g key={i}>
+                <line
+                  x1={x1}
+                  y1={y1}
+                  x2={x2}
+                  y2={y2}
+                  stroke={isMajor ? "#f59e0b" : "#71717a"}
+                  strokeWidth={isMajor ? 1.5 : 0.8}
+                />
+                {isMajor && (
+                  <text
+                    x={lx}
+                    y={ly}
+                    fill="#d4d4d8"
+                    fontSize="7.5"
+                    fontFamily="monospace"
+                    fontWeight="600"
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                  >
+                    {Number(tickVal.toFixed(1))}
+                  </text>
+                )}
+              </g>
+            );
+          })}
+
+          {/* Physical Knurled Rotary Dial */}
+          <g transform={`translate(56, 53) rotate(${angleDeg})`}>
+            <circle cx="0" cy="0" r="24" fill="#18181b" stroke="#52525b" strokeWidth="2" />
+            <circle cx="0" cy="0" r="19" fill="#27272a" stroke="#3f3f46" strokeWidth="1" />
+            <line x1="0" y1="-4" x2="0" y2="-21" stroke="#f59e0b" strokeWidth="2.5" strokeLinecap="round" />
+            <circle cx="0" cy="0" r="3" fill="#52525b" />
+          </g>
+        </svg>
+
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onChange(Math.min(max, Number((value + step).toFixed(4))));
+          }}
+          className="w-5 h-5 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 text-xs font-mono leading-none flex items-center justify-center"
+          title="Increase supply output"
+        >
+          +
+        </button>
+      </div>
+      <div className="text-[8px] font-mono text-zinc-500 uppercase tracking-wider -mt-1">
+        Rotate Voltage Dial (V)
+      </div>
+    </div>
+  );
 }
 
 export default function CircuitWorkbench({
@@ -111,6 +323,7 @@ export default function CircuitWorkbench({
   // Fullscreen mode & collapsible parts bin
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [isBinCollapsed, setIsBinCollapsed] = useState<boolean>(false);
+  const [zoomedCompId, setZoomedCompId] = useState<string | null>(null);
   const workbenchContainerRef = useRef<HTMLDivElement | null>(null);
 
   // Workbench canvas ref
@@ -187,13 +400,28 @@ export default function CircuitWorkbench({
         };
       case "galvanometer":
         return {
-          t1: { x: 40, y: 160, label: "1", color: "#ef4444" },
-          t2: { x: 180, y: 160, label: "2", color: "#38bdf8" },
+          t1: { x: 40, y: 160, label: "+", color: "#ef4444" },
+          t2: { x: 180, y: 160, label: "−", color: "#38bdf8" },
         };
       case "wire_specimen":
         return {
           t1: { x: 25, y: 50, label: "P" },
           t2: { x: 155, y: 50, label: "Q" },
+        };
+      case "resistor":
+        return {
+          t1: { x: 20, y: 52, label: "1" },
+          t2: { x: 156, y: 52, label: "2" },
+        };
+      case "diode":
+        return {
+          anode: { x: 20, y: 54, label: "A (+)", color: "#f59e0b" },
+          cathode: { x: 164, y: 54, label: "K (−)", color: "#e4e4e7" },
+        };
+      case "shunt_wire":
+        return {
+          t1: { x: 22, y: 82, label: "0 cm", color: "#f59e0b" },
+          t2: { x: 298, y: 82, label: "Jockey", color: "#ef4444" },
         };
       case "meter_bridge":
         return {
@@ -348,6 +576,7 @@ export default function CircuitWorkbench({
   // Delete component & its attached wires
   const handleDeleteComponent = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
+    if (zoomedCompId === id) setZoomedCompId(null);
     setComponents((prev) => prev.filter((c) => c.id !== id));
     setWires((prev) =>
       prev.filter((w) => w.from.componentId !== id && w.to.componentId !== id)
@@ -381,7 +610,7 @@ export default function CircuitWorkbench({
     return components
       .map(
         (c) =>
-          `${c.id}:${c.type}:${c.state?.isOpen ?? ""}:${c.state?.voltage ?? ""}:${c.state?.rheostatPosition ?? ""}:${c.state?.jockeyPosition ?? ""}:${c.state?.galvResistance ?? ""}:${c.state?.resistance ?? ""}:${(c.state?.pulledPlugs || []).join(",")}`
+          `${c.id}:${c.type}:${c.state?.isOpen ?? ""}:${c.state?.voltage ?? ""}:${c.state?.rheostatPosition ?? ""}:${c.state?.rheostatMaxR ?? ""}:${c.state?.jockeyPosition ?? ""}:${c.state?.shuntLengthCm ?? ""}:${c.state?.resistancePerCm ?? ""}:${c.state?.galvResistance ?? ""}:${c.state?.meterInternalR ?? ""}:${c.state?.resistance ?? ""}:${c.state?.boxType ?? ""}:${(c.state?.pulledPlugs || []).join(",")}`
       )
       .join("|");
   }, [components]);
@@ -403,7 +632,7 @@ export default function CircuitWorkbench({
             type: "voltage_source",
             termA: `${c.id}:pos`,
             termB: `${c.id}:neg`,
-            voltage: c.state?.voltage || 3.0,
+            voltage: c.state?.voltage ?? 3.0,
             internalR: 0.4,
           });
           break;
@@ -419,8 +648,8 @@ export default function CircuitWorkbench({
           break;
 
         case "rheostat": {
-          const p = (c.state?.rheostatPosition || 40) / 100;
-          const rMax = 30.0;
+          const p = (c.state?.rheostatPosition ?? 40) / 100;
+          const rMax = c.state?.rheostatMaxR ?? 30.0;
           // Resistor between A and Slider
           branches.push({
             id: `${c.id}_rAC`,
@@ -446,6 +675,7 @@ export default function CircuitWorkbench({
             type: "meter_ammeter",
             termA: `${c.id}:pos`,
             termB: `${c.id}:neg`,
+            resistance: c.state?.meterInternalR ?? 0.05,
           });
           break;
 
@@ -455,6 +685,7 @@ export default function CircuitWorkbench({
             type: "meter_voltmeter",
             termA: `${c.id}:pos`,
             termB: `${c.id}:neg`,
+            resistance: c.state?.meterInternalR ?? 10000,
           });
           break;
 
@@ -468,8 +699,9 @@ export default function CircuitWorkbench({
           });
           break;
 
-        case "wire_specimen": {
-          const r = c.state?.resistance || 5.0;
+        case "wire_specimen":
+        case "resistor": {
+          const r = c.state?.resistance ?? 5.0;
           branches.push({
             id: c.id,
             type: "resistor",
@@ -480,9 +712,44 @@ export default function CircuitWorkbench({
           break;
         }
 
+        case "diode": {
+          branches.push({
+            id: c.id,
+            type: "diode",
+            termA: `${c.id}:anode`,
+            termB: `${c.id}:cathode`,
+            diodeParams: c.state?.diodeParams,
+          });
+          break;
+        }
+
+        case "shunt_wire": {
+          const len = c.state?.shuntLengthCm ?? 30.0;
+          const rPerCm = c.state?.resistancePerCm ?? 0.05;
+          branches.push({
+            id: c.id,
+            type: "resistor",
+            termA: `${c.id}:t1`,
+            termB: `${c.id}:t2`,
+            resistance: Math.max(0.005, len * rPerCm),
+          });
+          break;
+        }
+
         case "resistance_box": {
-          const isHigh = c.name.toLowerCase().includes("high");
-          const plugValues = isHigh ? HIGH_PLUG_VALUES : STANDARD_PLUG_VALUES;
+          const resolvedBoxType =
+            c.state?.boxType ??
+            (c.name.toLowerCase().includes("high") ? "high" : "standard");
+          const plugValues =
+            resolvedBoxType === "conversion_high"
+              ? HIGH_CONVERSION_PLUG_VALUES
+              : resolvedBoxType === "high"
+              ? HIGH_PLUG_VALUES
+              : resolvedBoxType === "fractional_shunt"
+              ? FRACTIONAL_SHUNT_PLUG_VALUES
+              : resolvedBoxType === "shunt"
+              ? SHUNT_PLUG_VALUES
+              : STANDARD_PLUG_VALUES;
           const pulled = c.state?.pulledPlugs || [];
           let sumR = 0;
           pulled.forEach((idx) => {
@@ -499,10 +766,15 @@ export default function CircuitWorkbench({
         }
 
         case "shunt_box": {
+          const resolvedBoxType = c.state?.boxType ?? "shunt";
+          const plugValues =
+            resolvedBoxType === "fractional_shunt"
+              ? FRACTIONAL_SHUNT_PLUG_VALUES
+              : SHUNT_PLUG_VALUES;
           const pulled = c.state?.pulledPlugs || [];
           let sumR = 0;
           pulled.forEach((idx) => {
-            sumR += SHUNT_PLUG_VALUES[idx] || 0;
+            sumR += plugValues[idx] || 0;
           });
           branches.push({
             id: c.id,
@@ -864,19 +1136,24 @@ export default function CircuitWorkbench({
           {/* Render Placed Components */}
           {components.map((comp) => {
             const offsets = getTerminalOffsets(comp.type);
+            const isZoomedComp = zoomedCompId === comp.id;
 
             return (
               <div
                 key={comp.id}
                 onMouseDown={(e) => handleCompMouseDown(comp, e)}
                 style={{ left: comp.x, top: comp.y }}
-                className="absolute z-10 cursor-move"
+                className={`absolute cursor-move ${isZoomedComp ? "z-50" : "z-10"}`}
               >
                 {/* 1. BATTERY / DC SOURCE */}
                 {comp.type === "battery" && (
                   <div className="w-44 bg-[#1b1e24] border-2 border-zinc-700 rounded-lg p-2.5 shadow-2xl relative">
                     <div className="flex items-center justify-between text-[11px] font-mono text-zinc-300 font-bold mb-2">
-                      <span>DC Cell ({comp.state?.voltage || 3.0} V)</span>
+                      <span>
+                        {comp.state?.isVariable
+                          ? `DC Supply (0–${comp.state?.maxVoltage ?? 3.0} V)`
+                          : `DC Cell (${comp.state?.voltage ?? 3.0} V)`}
+                      </span>
                       <button
                         type="button"
                         onClick={(e) => handleDeleteComponent(comp.id, e)}
@@ -889,10 +1166,28 @@ export default function CircuitWorkbench({
                     <div className="flex items-center justify-between px-2 py-1 bg-zinc-950 rounded border border-zinc-800 text-xs font-mono">
                       <span className="text-rose-400 font-bold">(+) POS</span>
                       <div className="h-4 w-12 bg-amber-500/20 border border-amber-500/40 rounded flex items-center justify-center text-[9px] text-amber-300">
-                        LECLANCHÉ
+                        {comp.state?.isVariable ? "DC VAR" : "LECLANCHÉ"}
                       </div>
                       <span className="text-sky-400 font-bold">(−) NEG</span>
                     </div>
+
+                    {comp.state?.isVariable && (
+                      <RotaryVoltageKnob
+                        value={comp.state?.voltage ?? 0}
+                        min={comp.state?.minVoltage ?? 0}
+                        max={comp.state?.maxVoltage ?? 3.0}
+                        step={comp.state?.voltageStep ?? 0.05}
+                        onChange={(nextV) => {
+                          setComponents((prev) =>
+                            prev.map((c) =>
+                              c.id === comp.id
+                                ? { ...c, state: { ...c.state, voltage: nextV } }
+                                : c
+                            )
+                          );
+                        }}
+                      />
+                    )}
                   </div>
                 )}
 
@@ -938,7 +1233,7 @@ export default function CircuitWorkbench({
                 {comp.type === "rheostat" && (
                   <div className="w-56 bg-[#18191f] border-2 border-zinc-700 rounded-lg p-2.5 shadow-2xl relative">
                     <div className="flex items-center justify-between text-[11px] font-mono text-zinc-300 font-bold mb-1">
-                      <span>Rheostat (Rh)</span>
+                      <span>Rheostat (Rh{comp.state?.rheostatMaxR ? `, ${comp.state.rheostatMaxR} Ω` : ""})</span>
                       <button
                         type="button"
                         onClick={(e) => handleDeleteComponent(comp.id, e)}
@@ -976,63 +1271,91 @@ export default function CircuitWorkbench({
                   </div>
                 )}
 
-                {/* 4. AMMETER */}
-                {comp.type === "ammeter" && (
-                  <div className="w-60 bg-zinc-900 border-2 border-zinc-700 rounded-xl p-2 shadow-2xl relative">
-                    <div className="flex items-center justify-between text-[11px] font-mono text-zinc-300 font-bold mb-1">
-                      <span>Ammeter</span>
-                      <button
-                        type="button"
-                        onClick={(e) => handleDeleteComponent(comp.id, e)}
-                        className="text-zinc-500 hover:text-rose-400 no-comp-drag"
-                      >
-                        ×
-                      </button>
+                {/* 4. AMMETER (A / mA / μA) */}
+                {comp.type === "ammeter" && (() => {
+                  const unit = comp.state?.meterUnit ?? "A";
+                  const symbol = comp.state?.meterSymbol ?? "A";
+                  const max = comp.state?.meterMax ?? 1.5;
+                  const min = comp.state?.meterMin ?? 0;
+                  const leastCount = comp.state?.meterLeastCount ?? 0.01;
+                  const majorStep = comp.state?.meterMajorStep ?? 0.25;
+                  const minorStepCount = comp.state?.meterMinorStepCount ?? 5;
+                  const scaleMult = comp.state?.meterScaleMultiplier ?? 1;
+                  const rawAmps = simulationResult.meterReadings.ammeterCurrents[comp.id] || 0;
+                  const headerLabel =
+                    unit === "μA" ? "Microammeter" : unit === "mA" ? "Milliammeter" : "Ammeter";
+
+                  return (
+                    <div className="w-60 bg-zinc-900 border-2 border-zinc-700 rounded-xl p-2 shadow-2xl relative">
+                      <div className="flex items-center justify-between text-[11px] font-mono text-zinc-300 font-bold mb-1">
+                        <span>{headerLabel}</span>
+                        <button
+                          type="button"
+                          onClick={(e) => handleDeleteComponent(comp.id, e)}
+                          className="text-zinc-500 hover:text-rose-400 no-comp-drag"
+                        >
+                          ×
+                        </button>
+                      </div>
+                      <AnalogMeter
+                        title={headerLabel}
+                        symbol={symbol}
+                        min={min}
+                        max={max}
+                        leastCount={leastCount}
+                        unit={unit}
+                        trueValue={rawAmps * scaleMult}
+                        zeroError={meterZeroErrorA * (scaleMult === 1 ? 1 : 0)}
+                        majorStep={majorStep}
+                        minorStepCount={minorStepCount}
+                        compact={true}
+                        onZoomChange={(z) => setZoomedCompId(z ? comp.id : null)}
+                      />
                     </div>
-                    <AnalogMeter
-                      title="Ammeter"
-                      symbol="A"
-                      min={0}
-                      max={1.5}
-                      leastCount={0.01}
-                      unit="A"
-                      trueValue={simulationResult.meterReadings.ammeterCurrents[comp.id] || 0}
-                      zeroError={meterZeroErrorA}
-                      majorStep={0.25}
-                      minorStepCount={5}
-                      compact={true}
-                    />
-                  </div>
-                )}
+                  );
+                })()}
 
                 {/* 5. VOLTMETER */}
-                {comp.type === "voltmeter" && (
-                  <div className="w-60 bg-zinc-900 border-2 border-zinc-700 rounded-xl p-2 shadow-2xl relative">
-                    <div className="flex items-center justify-between text-[11px] font-mono text-zinc-300 font-bold mb-1">
-                      <span>Voltmeter</span>
-                      <button
-                        type="button"
-                        onClick={(e) => handleDeleteComponent(comp.id, e)}
-                        className="text-zinc-500 hover:text-rose-400 no-comp-drag"
-                      >
-                        ×
-                      </button>
+                {comp.type === "voltmeter" && (() => {
+                  const unit = comp.state?.meterUnit ?? "V";
+                  const symbol = comp.state?.meterSymbol ?? "V";
+                  const max = comp.state?.meterMax ?? 3.0;
+                  const min = comp.state?.meterMin ?? 0;
+                  const leastCount = comp.state?.meterLeastCount ?? 0.01;
+                  const majorStep = comp.state?.meterMajorStep ?? 0.5;
+                  const minorStepCount = comp.state?.meterMinorStepCount ?? 5;
+                  const scaleMult = comp.state?.meterScaleMultiplier ?? 1;
+                  const rawVolts = simulationResult.meterReadings.voltmeterVoltages[comp.id] || 0;
+
+                  return (
+                    <div className="w-60 bg-zinc-900 border-2 border-zinc-700 rounded-xl p-2 shadow-2xl relative">
+                      <div className="flex items-center justify-between text-[11px] font-mono text-zinc-300 font-bold mb-1">
+                        <span>Voltmeter (0–{max} {unit})</span>
+                        <button
+                          type="button"
+                          onClick={(e) => handleDeleteComponent(comp.id, e)}
+                          className="text-zinc-500 hover:text-rose-400 no-comp-drag"
+                        >
+                          ×
+                        </button>
+                      </div>
+                      <AnalogMeter
+                        title="Voltmeter"
+                        symbol={symbol}
+                        min={min}
+                        max={max}
+                        leastCount={leastCount}
+                        unit={unit}
+                        trueValue={rawVolts * scaleMult}
+                        zeroError={meterZeroErrorV * (max === 3.0 ? 1 : 0)}
+                        majorStep={majorStep}
+                        minorStepCount={minorStepCount}
+                        compact={true}
+                        onZoomChange={(z) => setZoomedCompId(z ? comp.id : null)}
+                      />
                     </div>
-                    <AnalogMeter
-                      title="Voltmeter"
-                      symbol="V"
-                      min={0}
-                      max={3.0}
-                      leastCount={0.01}
-                      unit="V"
-                      trueValue={simulationResult.meterReadings.voltmeterVoltages[comp.id] || 0}
-                      zeroError={meterZeroErrorV}
-                      majorStep={0.5}
-                      minorStepCount={5}
-                      compact={true}
-                    />
-                  </div>
-                )}
+                  );
+                })()}
 
                 {/* 6. GALVANOMETER */}
                 {comp.type === "galvanometer" && (
@@ -1053,21 +1376,37 @@ export default function CircuitWorkbench({
                       const k = comp.state?.galvFigureOfMerit || 2.0e-5;
                       const defl = ig / k;
                       const isCenterZero = comp.state?.isCenterZero !== false;
+                      const maxDiv = comp.state?.galvDivisions ?? 30;
+                      const minorStep = comp.state?.showSpecPlate && isCenterZero ? 10 : 5;
                       return (
-                        <AnalogMeter
-                          title="Galvanometer"
-                          symbol="G"
-                          min={isCenterZero ? -30 : 0}
-                          max={30}
-                          leastCount={1}
-                          unit="div"
-                          trueValue={defl}
-                          zeroError={galvZeroError}
-                          isCenterZero={isCenterZero}
-                          majorStep={isCenterZero ? 10 : 5}
-                          minorStepCount={5}
-                          compact={true}
-                        />
+                        <>
+                          <AnalogMeter
+                            title="Galvanometer"
+                            symbol="G"
+                            min={isCenterZero ? -maxDiv : 0}
+                            max={maxDiv}
+                            leastCount={1}
+                            unit="div"
+                            trueValue={defl}
+                            zeroError={galvZeroError}
+                            isCenterZero={isCenterZero}
+                            majorStep={isCenterZero ? 10 : 5}
+                            minorStepCount={minorStep}
+                            compact={true}
+                            onZoomChange={(z) => setZoomedCompId(z ? comp.id : null)}
+                          />
+                          {comp.state?.showSpecPlate && (
+                            <div className="mt-1.5 bg-gradient-to-b from-zinc-800 to-zinc-900 border border-amber-500/40 rounded px-2 py-1 flex items-center justify-between text-[9.5px] font-mono shadow-inner">
+                              <span className="text-amber-300 font-bold">
+                                G = {(comp.state.galvResistance ?? 80).toFixed(1)} Ω
+                              </span>
+                              <span className="text-zinc-600">|</span>
+                              <span className="text-amber-200 font-bold">
+                                k = {formatScientificSI(k)} A/div
+                              </span>
+                            </div>
+                          )}
+                        </>
                       );
                     })()}
                   </div>
@@ -1177,11 +1516,12 @@ export default function CircuitWorkbench({
                     <ResistanceBoxControl
                       label={comp.name}
                       type={
-                        comp.type === "shunt_box"
+                        comp.state?.boxType ??
+                        (comp.type === "shunt_box"
                           ? "shunt"
                           : comp.name.toLowerCase().includes("high")
                           ? "high"
-                          : "standard"
+                          : "standard")
                       }
                       activePlugs={new Set(comp.state?.pulledPlugs || [])}
                       onTogglePlug={(idx) => {
@@ -1202,6 +1542,140 @@ export default function CircuitWorkbench({
                         handleDeleteComponent(comp.id, { stopPropagation: () => {} } as any)
                       }
                     />
+                  </div>
+                )}
+
+                {/* 10B. SHUNT WIRE WITH MOVABLE CONTACT & GRADUATED SCALE */}
+                {comp.type === "shunt_wire" && (
+                  <div className="w-80 bg-[#1a140f] border-2 border-[#422c1b] rounded-xl p-2.5 shadow-2xl relative">
+                    <div className="flex items-center justify-between text-[11px] font-mono text-amber-200 font-bold mb-1.5">
+                      <span>Shunt Wire Apparatus</span>
+                      <button
+                        type="button"
+                        onClick={(e) => handleDeleteComponent(comp.id, e)}
+                        className="text-zinc-500 hover:text-rose-400 no-comp-drag"
+                      >
+                        ×
+                      </button>
+                    </div>
+
+                    {/* Wire Spec Tag */}
+                    <div className="bg-zinc-900 border border-amber-500/30 rounded px-2 py-0.5 mb-2 flex items-center justify-between text-[9.5px] font-mono text-amber-300">
+                      <span>Manganin Alloy</span>
+                      <span>r/L = {(comp.state?.resistancePerCm ?? 0.05).toFixed(3)} Ω/cm</span>
+                    </div>
+
+                    {/* Graduated Scale & Movable Contact */}
+                    <div className="relative bg-[#e8d8b8] text-black rounded px-2.5 py-1.5 border border-[#b89f72]">
+                      <div className="relative h-4 flex items-center">
+                        <div className="w-full h-1 bg-gradient-to-r from-zinc-700 via-zinc-400 to-zinc-700 rounded-full" />
+                        <div
+                          className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2 h-4 bg-red-600 rounded-t-sm pointer-events-none"
+                          style={{ left: `${comp.state?.shuntLengthCm ?? 30}%` }}
+                        />
+                      </div>
+                      <div className="flex justify-between text-[8px] font-mono font-bold text-[#4a3b22] pt-0.5 border-t border-[#8c734b]">
+                        <span>0</span>
+                        <span>25</span>
+                        <span>50</span>
+                        <span>75</span>
+                        <span>100 cm</span>
+                      </div>
+                    </div>
+
+                    <div className="no-comp-drag mt-2 flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-mono text-zinc-300 whitespace-nowrap">
+                        l = {(comp.state?.shuntLengthCm ?? 30).toFixed(1)} cm
+                      </span>
+                      <input
+                        type="range"
+                        min="0.5"
+                        max="100.0"
+                        step="0.1"
+                        value={comp.state?.shuntLengthCm ?? 30}
+                        onChange={(e) => {
+                          const val = parseFloat(e.target.value);
+                          setComponents((prev) =>
+                            prev.map((c) =>
+                              c.id === comp.id
+                                ? { ...c, state: { ...c.state, shuntLengthCm: val } }
+                                : c
+                            )
+                          );
+                        }}
+                        className="flex-1 accent-amber-500 cursor-pointer h-1.5 bg-zinc-800 rounded"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* 10C. P-N JUNCTION DIODE COMPONENT */}
+                {comp.type === "diode" && (
+                  <div className="w-[184px] bg-[#181a20] border-2 border-zinc-700 rounded-lg p-2.5 shadow-2xl relative">
+                    <div className="flex items-center justify-between text-[10px] font-mono text-zinc-200 font-bold mb-1.5">
+                      <span>{comp.state?.diodePartNo || comp.name}</span>
+                      <button
+                        type="button"
+                        onClick={(e) => handleDeleteComponent(comp.id, e)}
+                        className="text-zinc-500 hover:text-rose-400 no-comp-drag"
+                      >
+                        ×
+                      </button>
+                    </div>
+                    <div className="bg-zinc-950 border border-zinc-800 rounded px-2 py-2 flex flex-col items-center gap-1">
+                      <div className="w-full flex items-center justify-center">
+                        {/* Left lead */}
+                        <div className="flex-1 h-0.5 bg-zinc-400" />
+                        {/* Physical Diode Package Body */}
+                        {comp.state?.diodeMaterial === "Ge" ? (
+                          <div className="w-16 h-5 rounded-sm bg-gradient-to-b from-amber-700/80 via-amber-800/70 to-amber-950/90 border border-amber-500/50 relative flex items-center justify-between px-1 shadow-inner">
+                            <span className="text-[7px] font-mono text-amber-200/80">Ge</span>
+                            {/* Silver/Dark Cathode Band on Right */}
+                            <div className="w-2.5 h-full bg-zinc-200 border-l border-zinc-500 -mr-1" />
+                          </div>
+                        ) : (
+                          <div className="w-16 h-5 rounded-sm bg-gradient-to-b from-zinc-700 via-zinc-900 to-black border border-zinc-600 relative flex items-center justify-between px-1.5 shadow-inner">
+                            <span className="text-[7px] font-mono text-zinc-400">Si</span>
+                            {/* Silver Cathode Identification Band on Right */}
+                            <div className="w-2.5 h-full bg-zinc-300 border-l border-zinc-500 -mr-1.5" />
+                          </div>
+                        )}
+                        {/* Right lead */}
+                        <div className="flex-1 h-0.5 bg-zinc-400" />
+                      </div>
+                      {/* Subtle schematic etching for polarity identification */}
+                      <div className="w-full flex items-center justify-between text-[9px] font-mono text-zinc-400 px-1 pt-0.5">
+                        <span className="text-amber-300 font-bold">A (+)</span>
+                        <span className="text-zinc-500 tracking-tighter">──▷|──</span>
+                        <span className="text-zinc-200 font-bold">K (−)</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* 10D. FIXED RESISTOR */}
+                {comp.type === "resistor" && (
+                  <div className="w-44 bg-[#1c1a17] border-2 border-zinc-700 rounded-lg p-2.5 shadow-2xl relative">
+                    <div className="flex items-center justify-between text-[10px] font-mono text-zinc-300 font-bold mb-1.5">
+                      <span>Resistor ({comp.state?.resistorLabel ?? `${comp.state?.resistance ?? 100} Ω`})</span>
+                      <button
+                        type="button"
+                        onClick={(e) => handleDeleteComponent(comp.id, e)}
+                        className="text-zinc-500 hover:text-rose-400 no-comp-drag"
+                      >
+                        ×
+                      </button>
+                    </div>
+                    <div className="bg-zinc-950 border border-zinc-800 rounded px-2 py-2 flex items-center justify-center">
+                      <div className="flex-1 h-0.5 bg-zinc-400" />
+                      <div className="w-16 h-4 rounded-full bg-gradient-to-b from-amber-200/80 to-amber-300/60 border border-amber-700 flex items-center justify-evenly px-1.5">
+                        <span className="w-1.5 h-full bg-amber-900" />
+                        <span className="w-1.5 h-full bg-black" />
+                        <span className={`w-1.5 h-full ${(comp.state?.resistance ?? 100) >= 1000 ? "bg-red-600" : "bg-amber-900"}`} />
+                        <span className="w-1 h-full bg-amber-500" />
+                      </div>
+                      <div className="flex-1 h-0.5 bg-zinc-400" />
+                    </div>
                   </div>
                 )}
 

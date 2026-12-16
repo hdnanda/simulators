@@ -6,11 +6,15 @@ import Exp1Resistivity from "./Exp1Resistivity";
 import Exp2MeterBridge from "./Exp2MeterBridge";
 import Exp3SeriesParallel from "./Exp3SeriesParallel";
 import Exp4Galvanometer from "./Exp4Galvanometer";
+import Exp5GalvanometerConversion from "./Exp5GalvanometerConversion";
+import Exp7PNJunctionDiode from "./Exp7PNJunctionDiode";
 import {
   Activity,
   Zap,
   GitBranch,
   Layers,
+  Gauge,
+  Cpu,
   RotateCcw,
   FlaskConical,
 } from "lucide-react";
@@ -21,6 +25,8 @@ interface ExperimentTab {
   shortTitle: string;
   icon: React.ComponentType<{ className?: string }>;
   tag: string;
+  practicalLabel: string;
+  section: "A" | "B";
 }
 
 const EXPERIMENTS: ExperimentTab[] = [
@@ -30,6 +36,8 @@ const EXPERIMENTS: ExperimentTab[] = [
     shortTitle: "Resistivity (V–I Graph)",
     icon: Activity,
     tag: "Ohm's Law",
+    practicalLabel: "Practical 1",
+    section: "A",
   },
   {
     id: "exp2_meter_bridge",
@@ -37,6 +45,8 @@ const EXPERIMENTS: ExperimentTab[] = [
     shortTitle: "Meter Bridge (Unknown X)",
     icon: Zap,
     tag: "Wheatstone",
+    practicalLabel: "Practical 2",
+    section: "A",
   },
   {
     id: "exp3_series_parallel",
@@ -44,6 +54,8 @@ const EXPERIMENTS: ExperimentTab[] = [
     shortTitle: "Series & Parallel Laws",
     icon: GitBranch,
     tag: "Combinations",
+    practicalLabel: "Practical 3",
+    section: "A",
   },
   {
     id: "exp4_galvanometer",
@@ -51,6 +63,26 @@ const EXPERIMENTS: ExperimentTab[] = [
     shortTitle: "Galvanometer (Half-Defl.)",
     icon: Layers,
     tag: "Moving Coil",
+    practicalLabel: "Practical 4",
+    section: "A",
+  },
+  {
+    id: "exp5_galvanometer_conversion",
+    title: "5. Galvanometer Conversion",
+    shortTitle: "Galvanometer Conversion",
+    icon: Gauge,
+    tag: "Voltmeter / Ammeter",
+    practicalLabel: "Practical 5",
+    section: "A",
+  },
+  {
+    id: "exp7_pn_diode",
+    title: "7. P–N Junction Diode",
+    shortTitle: "P–N Junction Diode",
+    icon: Cpu,
+    tag: "I–V Characteristics",
+    practicalLabel: "Practical 7",
+    section: "B",
   },
 ];
 
@@ -63,6 +95,8 @@ export default function PhysicsLabApp() {
     exp2_meter_bridge: 202,
     exp3_series_parallel: 303,
     exp4_galvanometer: 404,
+    exp5_galvanometer_conversion: 505,
+    exp7_pn_diode: 707,
   });
 
   const handleResetActiveApparatus = () => {
@@ -98,9 +132,9 @@ export default function PhysicsLabApp() {
           {/* Experiment Navigation Tabs */}
           <div className="space-y-1.5">
             <div className="text-[10px] font-mono uppercase text-zinc-500 font-bold px-2 mb-2">
-              Electricity Practicals
+              Section A • Electricity Practicals
             </div>
-            {EXPERIMENTS.map((exp, idx) => {
+            {EXPERIMENTS.filter((e) => e.section === "A").map((exp) => {
               const Icon = exp.icon;
               const isActive = activeExperiment === exp.id;
               return (
@@ -128,7 +162,47 @@ export default function PhysicsLabApp() {
                       {exp.shortTitle}
                     </div>
                     <div className="text-[10px] font-mono text-zinc-500 mt-0.5 flex items-center gap-1.5">
-                      <span>Practical {idx + 1}</span>
+                      <span>{exp.practicalLabel}</span>
+                      <span>•</span>
+                      <span className="text-amber-400/80">{exp.tag}</span>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+
+            <div className="text-[10px] font-mono uppercase text-zinc-500 font-bold px-2 pt-3 pb-1">
+              Section B • Semiconductor Devices
+            </div>
+            {EXPERIMENTS.filter((e) => e.section === "B").map((exp) => {
+              const Icon = exp.icon;
+              const isActive = activeExperiment === exp.id;
+              return (
+                <button
+                  key={exp.id}
+                  type="button"
+                  onClick={() => setActiveExperiment(exp.id)}
+                  className={`w-full text-left p-3 rounded-xl border transition-all duration-150 flex items-center gap-3 ${
+                    isActive
+                      ? "bg-amber-500/10 border-amber-500 text-white shadow-[0_0_15px_rgba(245,158,11,0.15)] scale-[1.01]"
+                      : "bg-zinc-900/40 border-zinc-800/80 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900"
+                  }`}
+                >
+                  <div
+                    className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${
+                      isActive
+                        ? "bg-amber-500 text-black shadow-md"
+                        : "bg-zinc-800 text-zinc-400"
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-xs font-semibold truncate leading-tight">
+                      {exp.shortTitle}
+                    </div>
+                    <div className="text-[10px] font-mono text-zinc-500 mt-0.5 flex items-center gap-1.5">
+                      <span>{exp.practicalLabel}</span>
                       <span>•</span>
                       <span className="text-amber-400/80">{exp.tag}</span>
                     </div>
@@ -180,6 +254,14 @@ export default function PhysicsLabApp() {
 
         {activeExperiment === "exp4_galvanometer" && (
           <Exp4Galvanometer sessionSeed={sessionSeeds.exp4_galvanometer} />
+        )}
+
+        {activeExperiment === "exp5_galvanometer_conversion" && (
+          <Exp5GalvanometerConversion sessionSeed={sessionSeeds.exp5_galvanometer_conversion} />
+        )}
+
+        {activeExperiment === "exp7_pn_diode" && (
+          <Exp7PNJunctionDiode sessionSeed={sessionSeeds.exp7_pn_diode} />
         )}
       </main>
     </div>

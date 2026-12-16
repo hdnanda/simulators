@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef, useMemo, useEffect } from "react";
+import React, { useState, useRef, useMemo, useEffect, useId } from "react";
 import {
   Pen,
   Slash,
@@ -8,9 +8,11 @@ import {
   Undo2,
   Trash2,
   Crosshair,
-  Maximize2,
   Sparkles,
   Sliders,
+  Spline,
+  Pencil,
+  Grid,
 } from "lucide-react";
 
 export interface TableData {
@@ -20,6 +22,13 @@ export interface TableData {
 
 interface ManualGraphCanvasProps {
   tableData?: TableData;
+  allowAutoPlot?: boolean;
+  defaultAxisMode?: "q1" | "quadrants";
+  defaultXTitle?: string;
+  defaultYTitle?: string;
+  defaultXScale?: string;
+  defaultYScale?: string;
+  defaultOrigin?: { x: number; y: number };
 }
 
 interface PlotPoint {
@@ -40,11 +49,71 @@ interface PlotLine {
   y2: number;
 }
 
-export default function ManualGraphCanvas({ tableData }: ManualGraphCanvasProps = {}) {
-  const [tool, setTool] = useState<"point" | "line" | "eraser" | "origin">("point");
+interface PlotCurvePath {
+  id: string;
+  d: string;
+  kind: "freehand" | "spline";
+}
+
+function freehandToSvgPath(pts: { x: number; y: number }[]): string {
+  if (pts.length === 0) return "";
+  if (pts.length === 1) return `M ${pts[0].x} ${pts[0].y}`;
+  if (pts.length === 2) return `M ${pts[0].x} ${pts[0].y} L ${pts[1].x} ${pts[1].y}`;
+
+  let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const midX = (pts[i].x + pts[i + 1].x) / 2;
+    const midY = (pts[i].y + pts[i + 1].y) / 2;
+    d += ` Q ${pts[i].x.toFixed(1)} ${pts[i].y.toFixed(1)}, ${midX.toFixed(1)} ${midY.toFixed(1)}`;
+  }
+  const last = pts[pts.length - 1];
+  d += ` L ${last.x.toFixed(1)} ${last.y.toFixed(1)}`;
+  return d;
+}
+
+function catmullRomToSvgPath(pts: { x: number; y: number }[], tension = 0.5): string {
+  if (pts.length === 0) return "";
+  if (pts.length === 1) return `M ${pts[0].x} ${pts[0].y}`;
+  if (pts.length === 2) return `M ${pts[0].x} ${pts[0].y} L ${pts[1].x} ${pts[1].y}`;
+
+  let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = i === 0 ? pts[0] : pts[i - 1];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = i + 2 < pts.length ? pts[i + 2] : pts[i + 1];
+
+    const cp1x = p1.x + ((p2.x - p0.x) / 6) * tension * 2;
+    const cp1y = p1.y + ((p2.y - p0.y) / 6) * tension * 2;
+    const cp2x = p2.x - ((p3.x - p1.x) / 6) * tension * 2;
+    const cp2y = p2.y - ((p3.y - p1.y) / 6) * tension * 2;
+
+    d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+  }
+  return d;
+}
+
+export default function ManualGraphCanvas({
+  tableData,
+  allowAutoPlot = true,
+  defaultAxisMode = "q1",
+  defaultXTitle = "Current I (A)",
+  defaultYTitle = "Potential Difference V (V)",
+  defaultXScale = "0.1 A",
+  defaultYScale = "0.2 V",
+  defaultOrigin = { x: 80, y: 560 },
+}: ManualGraphCanvasProps = {}) {
+  const gridUid = useId().replace(/:/g, "");
+  const [tool, setTool] = useState<"point" | "line" | "curve" | "freehand" | "eraser" | "origin">("point");
+  const [axisMode, setAxisMode] = useState<"q1" | "quadrants">(defaultAxisMode);
   const [points, setPoints] = useState<PlotPoint[]>([]);
   const [lines, setLines] = useState<PlotLine[]>([]);
-  const [history, setHistory] = useState<("point" | "line")[]>([]);
+  const [paths, setPaths] = useState<PlotCurvePath[]>([]);
+  const [history, setHistory] = useState<("point" | "line" | "path")[]>([]);
+
+  // In-progress freehand stroke & manual spline control points
+  const [activeFreehand, setActiveFreehand] = useState<{ x: number; y: number }[] | null>(null);
+  const [splinePoints, setSplinePoints] = useState<{ x: number; y: number }[]>([]);
 
   // Auto-Plot from Table State
   const [showAutoPlotPanel, setShowAutoPlotPanel] = useState<boolean>(false);
@@ -53,19 +122,19 @@ export default function ManualGraphCanvas({ tableData }: ManualGraphCanvasProps 
   const [autoSyncLive, setAutoSyncLive] = useState<boolean>(false);
   const [autoPlotMessage, setAutoPlotMessage] = useState<string | null>(null);
 
-  // Origin position on the grid (default (80, 560))
-  const [origin, setOrigin] = useState<{ x: number; y: number }>({ x: 80, y: 560 });
+  // Origin position on the grid
+  const [origin, setOrigin] = useState<{ x: number; y: number }>(defaultOrigin);
 
   // In-progress line creation
   const [lineStart, setLineStart] = useState<{ x: number; y: number } | null>(null);
 
   // Student manual scale & title declarations
-  const [xAxisTitle, setXAxisTitle] = useState<string>("Current I (A)");
-  const [yAxisTitle, setYAxisTitle] = useState<string>("Potential Difference V (V)");
-  const [scaleXSmall, setScaleXSmall] = useState<string>("0.01 A");
-  const [scaleXMajor, setScaleXMajor] = useState<string>("0.1 A");
-  const [scaleYSmall, setScaleYSmall] = useState<string>("0.02 V");
-  const [scaleYMajor, setScaleYMajor] = useState<string>("0.2 V");
+  const [xAxisTitle, setXAxisTitle] = useState<string>(defaultXTitle);
+  const [yAxisTitle, setYAxisTitle] = useState<string>(defaultYTitle);
+  const [scaleXSmall, setScaleXSmall] = useState<string>("0.01");
+  const [scaleXMajor, setScaleXMajor] = useState<string>(defaultXScale);
+  const [scaleYSmall, setScaleYSmall] = useState<string>("0.02");
+  const [scaleYMajor, setScaleYMajor] = useState<string>(defaultYScale);
 
   // Automatically detect sensible default X and Y columns
   useEffect(() => {
@@ -243,6 +312,21 @@ export default function ManualGraphCanvas({ tableData }: ManualGraphCanvasProps 
     };
   };
 
+  const handleFinishSpline = () => {
+    if (splinePoints.length < 2) {
+      setSplinePoints([]);
+      return;
+    }
+    const newPath: PlotCurvePath = {
+      id: `path_${Date.now()}_${Math.random()}`,
+      d: catmullRomToSvgPath(splinePoints),
+      kind: "spline",
+    };
+    setPaths((prev) => [...prev, newPath]);
+    setHistory((prev) => [...prev, "path"]);
+    setSplinePoints([]);
+  };
+
   const handleCanvasClick = (e: React.MouseEvent<SVGSVGElement>) => {
     const coords = getCanvasCoords(e);
 
@@ -272,7 +356,39 @@ export default function ManualGraphCanvas({ tableData }: ManualGraphCanvasProps 
         setHistory((prev) => [...prev, "line"]);
         setLineStart(null);
       }
+    } else if (tool === "curve") {
+      setSplinePoints((prev) => [...prev, coords]);
     }
+  };
+
+  const handleCanvasMouseDown = (e: React.MouseEvent<SVGSVGElement>) => {
+    if (tool !== "freehand") return;
+    const coords = getCanvasCoords(e);
+    setActiveFreehand([coords]);
+  };
+
+  const handleCanvasMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
+    if (tool !== "freehand" || !activeFreehand) return;
+    const coords = getCanvasCoords(e);
+    const prev = activeFreehand[activeFreehand.length - 1];
+    const distSq = (coords.x - prev.x) ** 2 + (coords.y - prev.y) ** 2;
+    if (distSq >= 9) {
+      setActiveFreehand((cur) => (cur ? [...cur, coords] : null));
+    }
+  };
+
+  const handleCanvasMouseUp = () => {
+    if (tool !== "freehand" || !activeFreehand) return;
+    if (activeFreehand.length >= 2) {
+      const newPath: PlotCurvePath = {
+        id: `path_${Date.now()}_${Math.random()}`,
+        d: freehandToSvgPath(activeFreehand),
+        kind: "freehand",
+      };
+      setPaths((prev) => [...prev, newPath]);
+      setHistory((prev) => [...prev, "path"]);
+    }
+    setActiveFreehand(null);
   };
 
   const handleErasePoint = (id: string, e: React.MouseEvent) => {
@@ -289,7 +405,18 @@ export default function ManualGraphCanvas({ tableData }: ManualGraphCanvasProps 
     }
   };
 
+  const handleErasePath = (id: string, e: React.MouseEvent) => {
+    if (tool === "eraser") {
+      e.stopPropagation();
+      setPaths((prev) => prev.filter((p) => p.id !== id));
+    }
+  };
+
   const handleUndo = () => {
+    if (splinePoints.length > 0) {
+      setSplinePoints((prev) => prev.slice(0, -1));
+      return;
+    }
     if (history.length === 0) return;
     const lastType = history[history.length - 1];
     setHistory((prev) => prev.slice(0, -1));
@@ -298,6 +425,8 @@ export default function ManualGraphCanvas({ tableData }: ManualGraphCanvasProps 
       setPoints((prev) => prev.slice(0, -1));
     } else if (lastType === "line") {
       setLines((prev) => prev.slice(0, -1));
+    } else if (lastType === "path") {
+      setPaths((prev) => prev.slice(0, -1));
     }
     setLineStart(null);
   };
@@ -305,6 +434,9 @@ export default function ManualGraphCanvas({ tableData }: ManualGraphCanvasProps 
   const handleClearAll = () => {
     setPoints([]);
     setLines([]);
+    setPaths([]);
+    setSplinePoints([]);
+    setActiveFreehand(null);
     setHistory([]);
     setLineStart(null);
   };
@@ -317,11 +449,11 @@ export default function ManualGraphCanvas({ tableData }: ManualGraphCanvasProps 
           <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-zinc-100 flex items-center gap-2">
             <span>Millimeter Graph Paper (Manual Drafting Tool)</span>
             <span className="text-[10px] px-2 py-0.5 rounded bg-zinc-800 text-zinc-400">
-              NO AUTO-FIT • STUDENT DRAFTING
+              {allowAutoPlot ? "NO AUTO-FIT • STUDENT DRAFTING" : "NO AUTO-FIT • NO AUTO-PLOT"}
             </span>
           </h3>
           <p className="text-[11px] font-mono text-zinc-500 mt-0.5">
-            Set axes & scale manually. Drop points at calculated coordinates and draw best-fit line with virtual ruler.
+            Set axes & scale manually. Plot points and draw straight lines or smooth freehand / control-point curves.
           </p>
         </div>
 
@@ -331,6 +463,7 @@ export default function ManualGraphCanvas({ tableData }: ManualGraphCanvasProps 
             onClick={() => {
               setTool("origin");
               setLineStart(null);
+              setSplinePoints([]);
             }}
             className={`px-2.5 py-1 text-xs font-mono rounded transition flex items-center gap-1 border ${
               tool === "origin"
@@ -340,7 +473,21 @@ export default function ManualGraphCanvas({ tableData }: ManualGraphCanvasProps 
             title="Click to reposition origin (0, 0) on the grid"
           >
             <Crosshair className="w-3.5 h-3.5" />
-            <span>Set Origin (0,0)</span>
+            <span>Origin (0,0)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setAxisMode((m) => (m === "q1" ? "quadrants" : "q1"))}
+            className={`px-2.5 py-1 text-xs font-mono rounded transition flex items-center gap-1 border ${
+              axisMode === "quadrants"
+                ? "bg-amber-500/20 border-amber-500/50 text-amber-300 font-bold"
+                : "bg-zinc-800 border-zinc-700 text-zinc-300 hover:bg-zinc-700"
+            }`}
+            title="Toggle between Quadrant I only and Full 4-Quadrant (±X, ±Y) axes"
+          >
+            <Grid className="w-3.5 h-3.5" />
+            <span>{axisMode === "quadrants" ? "4-Quadrant (±)" : "Q1 Axes"}</span>
           </button>
 
           <button
@@ -348,6 +495,7 @@ export default function ManualGraphCanvas({ tableData }: ManualGraphCanvasProps 
             onClick={() => {
               setTool("point");
               setLineStart(null);
+              setSplinePoints([]);
             }}
             className={`px-2.5 py-1 text-xs font-mono rounded transition flex items-center gap-1 border ${
               tool === "point"
@@ -364,6 +512,7 @@ export default function ManualGraphCanvas({ tableData }: ManualGraphCanvasProps 
             onClick={() => {
               setTool("line");
               setLineStart(null);
+              setSplinePoints([]);
             }}
             className={`px-2.5 py-1 text-xs font-mono rounded transition flex items-center gap-1 border ${
               tool === "line"
@@ -378,8 +527,54 @@ export default function ManualGraphCanvas({ tableData }: ManualGraphCanvasProps 
           <button
             type="button"
             onClick={() => {
+              setTool("curve");
+              setLineStart(null);
+            }}
+            className={`px-2.5 py-1 text-xs font-mono rounded transition flex items-center gap-1 border ${
+              tool === "curve"
+                ? "bg-violet-600 border-violet-500 text-white font-bold"
+                : "bg-zinc-800 border-zinc-700 text-zinc-300 hover:bg-zinc-700"
+            }`}
+            title="Click points along your plotted readings, then click Finish Curve"
+          >
+            <Spline className="w-3.5 h-3.5" />
+            <span>Curve (Points)</span>
+          </button>
+
+          {tool === "curve" && splinePoints.length >= 2 && (
+            <button
+              type="button"
+              onClick={handleFinishSpline}
+              className="px-2.5 py-1 text-xs font-mono rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold border border-emerald-400 animate-pulse"
+            >
+              Finish Curve ({splinePoints.length})
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              setTool("freehand");
+              setLineStart(null);
+              setSplinePoints([]);
+            }}
+            className={`px-2.5 py-1 text-xs font-mono rounded transition flex items-center gap-1 border ${
+              tool === "freehand"
+                ? "bg-amber-600 border-amber-500 text-white font-bold"
+                : "bg-zinc-800 border-zinc-700 text-zinc-300 hover:bg-zinc-700"
+            }`}
+            title="Drag directly on the grid to draw a freehand pencil curve"
+          >
+            <Pencil className="w-3.5 h-3.5" />
+            <span>Freehand</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
               setTool("eraser");
               setLineStart(null);
+              setSplinePoints([]);
             }}
             className={`px-2.5 py-1 text-xs font-mono rounded transition flex items-center gap-1 border ${
               tool === "eraser"
@@ -394,7 +589,7 @@ export default function ManualGraphCanvas({ tableData }: ManualGraphCanvasProps 
           <button
             type="button"
             onClick={handleUndo}
-            disabled={history.length === 0}
+            disabled={history.length === 0 && splinePoints.length === 0}
             className="p-1.5 rounded bg-zinc-800 hover:bg-zinc-700 disabled:opacity-30 text-zinc-300 transition"
             title="Undo"
           >
@@ -404,37 +599,39 @@ export default function ManualGraphCanvas({ tableData }: ManualGraphCanvasProps 
           <button
             type="button"
             onClick={handleClearAll}
-            disabled={points.length === 0 && lines.length === 0}
+            disabled={points.length === 0 && lines.length === 0 && paths.length === 0}
             className="p-1.5 rounded bg-zinc-800 hover:bg-rose-950 text-zinc-400 hover:text-rose-300 disabled:opacity-30 transition"
             title="Clear all"
           >
             <Trash2 className="w-3.5 h-3.5" />
           </button>
 
-          {/* AUTO-PLOT FROM TABLE BUTTON */}
-          <button
-            type="button"
-            onClick={() => setShowAutoPlotPanel((prev) => !prev)}
-            className={`px-2.5 py-1 text-xs font-mono rounded transition flex items-center gap-1.5 border ml-1 ${
-              showAutoPlotPanel
-                ? "bg-indigo-600 border-indigo-500 text-white font-bold shadow-md"
-                : "bg-zinc-800 border-zinc-700 text-indigo-300 hover:bg-zinc-700 hover:border-indigo-500/50"
-            }`}
-            title="Auto-plot points from observation table columns"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
-            <span>Auto-Plot from Table</span>
-            {detectedPoints.length > 0 && (
-              <span className="px-1.5 py-0.2 bg-indigo-950 text-indigo-200 text-[10px] rounded-full border border-indigo-500 font-bold">
-                {detectedPoints.length}
-              </span>
-            )}
-          </button>
+          {/* AUTO-PLOT FROM TABLE BUTTON (Only when allowAutoPlot is true) */}
+          {allowAutoPlot && (
+            <button
+              type="button"
+              onClick={() => setShowAutoPlotPanel((prev) => !prev)}
+              className={`px-2.5 py-1 text-xs font-mono rounded transition flex items-center gap-1.5 border ml-1 ${
+                showAutoPlotPanel
+                  ? "bg-indigo-600 border-indigo-500 text-white font-bold shadow-md"
+                  : "bg-zinc-800 border-zinc-700 text-indigo-300 hover:bg-zinc-700 hover:border-indigo-500/50"
+              }`}
+              title="Auto-plot points from observation table columns"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
+              <span>Auto-Plot from Table</span>
+              {detectedPoints.length > 0 && (
+                <span className="px-1.5 py-0.2 bg-indigo-950 text-indigo-200 text-[10px] rounded-full border border-indigo-500 font-bold">
+                  {detectedPoints.length}
+                </span>
+              )}
+            </button>
+          )}
         </div>
       </div>
 
       {/* Auto-Plot from Table Configuration Panel */}
-      {showAutoPlotPanel && (
+      {allowAutoPlot && showAutoPlotPanel && (
         <div className="bg-indigo-950/40 border border-indigo-500/40 rounded-lg p-3.5 text-xs font-mono text-zinc-200 space-y-3 shadow-2xl">
           <div className="flex items-center justify-between border-b border-indigo-500/20 pb-2">
             <div className="flex items-center gap-2">
@@ -640,54 +837,74 @@ export default function ManualGraphCanvas({ tableData }: ManualGraphCanvasProps 
           width={canvasWidth}
           height={canvasHeight}
           onClick={handleCanvasClick}
+          onDoubleClick={() => {
+            if (tool === "curve" && splinePoints.length >= 2) handleFinishSpline();
+          }}
+          onMouseDown={handleCanvasMouseDown}
+          onMouseMove={handleCanvasMouseMove}
+          onMouseUp={handleCanvasMouseUp}
+          onMouseLeave={handleCanvasMouseUp}
           className={`block ${tool === "origin" ? "cursor-move" : tool === "eraser" ? "cursor-not-allowed" : "cursor-crosshair"}`}
         >
           <defs>
             {/* 1 mm fine grid (5px) */}
-            <pattern id="raw-grid-1mm" width="5" height="5" patternUnits="userSpaceOnUse">
+            <pattern id={`grid-1mm-${gridUid}`} width="5" height="5" patternUnits="userSpaceOnUse">
               <line x1="0" y1="0" x2="5" y2="0" stroke="#86efac" strokeWidth="0.35" opacity="0.55" />
               <line x1="0" y1="0" x2="0" y2="5" stroke="#86efac" strokeWidth="0.35" opacity="0.55" />
             </pattern>
 
             {/* 5 mm intermediate grid (25px) */}
-            <pattern id="raw-grid-5mm" width="25" height="25" patternUnits="userSpaceOnUse">
-              <rect width="25" height="25" fill="url(#raw-grid-1mm)" />
+            <pattern id={`grid-5mm-${gridUid}`} width="25" height="25" patternUnits="userSpaceOnUse">
+              <rect width="25" height="25" fill={`url(#grid-1mm-${gridUid})`} />
               <line x1="0" y1="0" x2="25" y2="0" stroke="#22c55e" strokeWidth="0.75" opacity="0.7" />
               <line x1="0" y1="0" x2="0" y2="25" stroke="#22c55e" strokeWidth="0.75" opacity="0.7" />
             </pattern>
 
             {/* 1 cm major grid (50px) */}
-            <pattern id="raw-grid-1cm" width="50" height="50" patternUnits="userSpaceOnUse">
-              <rect width="50" height="50" fill="url(#raw-grid-5mm)" />
+            <pattern id={`grid-1cm-${gridUid}`} width="50" height="50" patternUnits="userSpaceOnUse">
+              <rect width="50" height="50" fill={`url(#grid-5mm-${gridUid})`} />
               <line x1="0" y1="0" x2="50" y2="0" stroke="#15803d" strokeWidth="1.2" />
               <line x1="0" y1="0" x2="0" y2="50" stroke="#15803d" strokeWidth="1.2" />
             </pattern>
           </defs>
 
           {/* Graph sheet background with grid */}
-          <rect width={canvasWidth} height={canvasHeight} fill="url(#raw-grid-1cm)" />
+          <rect width={canvasWidth} height={canvasHeight} fill={`url(#grid-1cm-${gridUid})`} />
 
           {/* Student Defined Cartesian Axes from origin point */}
           <g>
             {/* Origin indicator O (0, 0) */}
             <circle cx={origin.x} cy={origin.y} r="3" fill="#14532d" />
             <text
-              x={origin.x - 15}
+              x={origin.x - 36}
               y={origin.y + 15}
               fill="#14532d"
               fontSize="11"
               fontFamily="monospace"
               fontWeight="bold"
             >
-              O (0,0)
+              O(0,0)
             </text>
 
-            {/* Vertical Y-Axis Line */}
-            <line x1={origin.x} y1="20" x2={origin.x} y2={origin.y} stroke="#14532d" strokeWidth="2.2" />
+            {/* Vertical Y-Axis Line (+Y and optional -Y) */}
+            <line
+              x1={origin.x}
+              y1="20"
+              x2={origin.x}
+              y2={axisMode === "quadrants" ? canvasHeight - 20 : origin.y}
+              stroke="#14532d"
+              strokeWidth="2.2"
+            />
             <polygon
               points={`${origin.x},14 ${origin.x - 4},24 ${origin.x + 4},24`}
               fill="#14532d"
             />
+            {axisMode === "quadrants" && (
+              <polygon
+                points={`${origin.x},${canvasHeight - 14} ${origin.x - 4},${canvasHeight - 24} ${origin.x + 4},${canvasHeight - 24}`}
+                fill="#14532d"
+              />
+            )}
             <text
               x={origin.x + 10}
               y="22"
@@ -699,9 +916,9 @@ export default function ManualGraphCanvas({ tableData }: ManualGraphCanvasProps 
               Y: {yAxisTitle}
             </text>
 
-            {/* Horizontal X-Axis Line */}
+            {/* Horizontal X-Axis Line (+X and optional -X) */}
             <line
-              x1={origin.x}
+              x1={axisMode === "quadrants" ? 20 : origin.x}
               y1={origin.y}
               x2={canvasWidth - 20}
               y2={origin.y}
@@ -712,9 +929,15 @@ export default function ManualGraphCanvas({ tableData }: ManualGraphCanvasProps 
               points={`${canvasWidth - 14},${origin.y} ${canvasWidth - 24},${origin.y - 4} ${canvasWidth - 24},${origin.y + 4}`}
               fill="#14532d"
             />
+            {axisMode === "quadrants" && (
+              <polygon
+                points={`14,${origin.y} 24,${origin.y - 4} 24,${origin.y + 4}`}
+                fill="#14532d"
+              />
+            )}
             <text
-              x={canvasWidth - 120}
-              y={origin.y + 20}
+              x={canvasWidth - 140}
+              y={origin.y + 18}
               fill="#14532d"
               fontSize="11"
               fontFamily="monospace"
@@ -737,6 +960,54 @@ export default function ManualGraphCanvas({ tableData }: ManualGraphCanvasProps 
               </text>
             </g>
           </g>
+
+          {/* Student Freehand & Spline Curves */}
+          {paths.map((p) => (
+            <g key={p.id} onClick={(e) => handleErasePath(p.id, e)}>
+              <path
+                d={p.d}
+                fill="none"
+                stroke="transparent"
+                strokeWidth="14"
+                className="cursor-pointer"
+              />
+              <path
+                d={p.d}
+                fill="none"
+                stroke="#0f172a"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="cursor-pointer"
+              />
+            </g>
+          ))}
+
+          {/* Active Freehand Preview */}
+          {activeFreehand && activeFreehand.length >= 2 && (
+            <path
+              d={freehandToSvgPath(activeFreehand)}
+              fill="none"
+              stroke="#b45309"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeDasharray="3 2"
+            />
+          )}
+
+          {/* Active Manual Spline Preview & Control Points */}
+          {splinePoints.length >= 2 && (
+            <path
+              d={catmullRomToSvgPath(splinePoints)}
+              fill="none"
+              stroke="#7c3aed"
+              strokeWidth="2"
+              strokeDasharray="4 3"
+            />
+          )}
+          {splinePoints.map((sp, i) => (
+            <circle key={i} cx={sp.x} cy={sp.y} r="3.5" fill="#7c3aed" stroke="#ffffff" strokeWidth="1" />
+          ))}
 
           {/* Student Ruler Straight Lines */}
           {lines.map((ln) => (
@@ -808,9 +1079,13 @@ export default function ManualGraphCanvas({ tableData }: ManualGraphCanvasProps 
             ? lineStart
               ? "Click second endpoint to complete ruler line"
               : "Click first endpoint to start ruler line"
-            : "Click on any point or line to erase it"}
+            : tool === "curve"
+            ? "Click along your points to trace a smooth manual curve (double-click or press Finish Curve)"
+            : tool === "freehand"
+            ? "Click and drag across the graph sheet to draw a freehand pencil curve"
+            : "Click on any point, line, or curve to erase it"}
         </span>
-        <span>Plotted Points: {points.length} • Lines: {lines.length}</span>
+        <span>Points: {points.length} • Lines: {lines.length} • Curves: {paths.length}</span>
       </div>
     </div>
   );

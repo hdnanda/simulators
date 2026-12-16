@@ -1,11 +1,11 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import { ZoomIn, ZoomOut } from "lucide-react";
 
 interface AnalogMeterProps {
   title: string;
-  symbol: "V" | "A" | "mA" | "G";
+  symbol: "V" | "A" | "mA" | "μA" | "G";
   min: number;
   max: number;
   leastCount: number;
@@ -16,6 +16,7 @@ interface AnalogMeterProps {
   majorStep?: number;
   minorStepCount?: number;
   compact?: boolean;
+  onZoomChange?: (zoomed: boolean) => void;
 }
 
 function AnalogMeter({
@@ -31,12 +32,15 @@ function AnalogMeter({
   majorStep = 0.5,
   minorStepCount = 5,
   compact = false,
+  onZoomChange,
 }: AnalogMeterProps) {
   // Zoom state for looking closely at the needle and divisions
   const [zoomed, setZoomed] = useState(false);
+  const svgUid = useId().replace(/:/g, "");
 
   // Physical needle reading includes mechanical zero error
-  const displayedValue = Math.min(Math.max(trueValue + zeroError, min), max);
+  const rawDisplayed = trueValue + zeroError;
+  const displayedValue = Math.min(Math.max(rawDisplayed, min), max);
 
   // Scale geometry: arc spans from -55deg to +55deg (110 degrees total)
   const spanDeg = 110;
@@ -44,7 +48,13 @@ function AnalogMeter({
 
   const valueRange = max - min || 1;
   const fraction = (displayedValue - min) / valueRange;
-  const needleAngle = startAngle + fraction * spanDeg;
+  let needleAngle = startAngle + fraction * spanDeg;
+  // Physical mechanical end-stop behavior when polarity is reversed or over-range
+  if (rawDisplayed < min - 1e-6) {
+    needleAngle = startAngle - 2.5;
+  } else if (rawDisplayed > max + 1e-6) {
+    needleAngle = startAngle + spanDeg + 2.5;
+  }
 
   const width = compact ? 220 : 300;
   const height = compact ? 150 : 200;
@@ -79,8 +89,7 @@ function AnalogMeter({
       const rad = (tickAngle - 90) * (Math.PI / 180);
 
       const isMajor =
-        Math.abs(val % majorStep) < 0.0001 ||
-        Math.abs((val % majorStep) - majorStep) < 0.0001;
+        Math.abs(Math.round(val / majorStep) * majorStep - val) < 1e-6;
       const tickLen = isMajor ? 13 : 7;
 
       const x1 = cx + (radius - tickLen) * Math.cos(rad);
@@ -131,8 +140,12 @@ function AnalogMeter({
 
         <button
           type="button"
-          onClick={() => setZoomed(!zoomed)}
-          className="text-zinc-400 hover:text-white p-1 rounded hover:bg-zinc-800 transition"
+          onClick={() => {
+            const next = !zoomed;
+            setZoomed(next);
+            onZoomChange?.(next);
+          }}
+          className="text-zinc-400 hover:text-white p-1 rounded hover:bg-zinc-800 transition no-comp-drag"
           title={zoomed ? "Reset View" : "Magnify Dial Scale"}
         >
           {zoomed ? <ZoomOut className="w-4 h-4" /> : <ZoomIn className="w-4 h-4" />}
@@ -141,21 +154,21 @@ function AnalogMeter({
 
       {/* Analog Dial Face (pure physical representation) */}
       <div
-        className={`relative bg-zinc-950 border border-zinc-800 rounded-lg p-2 flex flex-col items-center shadow-inner overflow-hidden select-none transition-transform duration-200 ${
-          zoomed ? "scale-125 z-20 my-4" : ""
+        className={`relative bg-zinc-950 border border-zinc-800 rounded-lg p-2 flex flex-col items-center shadow-inner select-none transition-transform duration-200 ${
+          zoomed ? "scale-150 z-50 my-8 shadow-[0_0_40px_rgba(0,0,0,0.95)] border-amber-500/60" : "overflow-hidden"
         }`}
       >
         <svg width={width} height={height} className="overflow-visible">
           <defs>
             {/* Mirror strip reflection */}
-            <linearGradient id={`mirror-${title}`} x1="0%" y1="0%" x2="0%" y2="100%">
+            <linearGradient id={`mirror-${svgUid}`} x1="0%" y1="0%" x2="0%" y2="100%">
               <stop offset="0%" stopColor="#94a3b8" stopOpacity="0.3" />
               <stop offset="50%" stopColor="#e2e8f0" stopOpacity="0.7" />
               <stop offset="100%" stopColor="#64748b" stopOpacity="0.2" />
             </linearGradient>
 
             {/* Dial face gradient */}
-            <radialGradient id={`dial-${title}`} cx="50%" cy="85%" r="90%">
+            <radialGradient id={`dial-${svgUid}`} cx="50%" cy="85%" r="90%">
               <stop offset="0%" stopColor="#27272a" />
               <stop offset="75%" stopColor="#18181b" />
               <stop offset="100%" stopColor="#09090b" />
@@ -169,7 +182,7 @@ function AnalogMeter({
             width={width - 6}
             height={height - 6}
             rx="8"
-            fill={`url(#dial-${title})`}
+            fill={`url(#dial-${svgUid})`}
             stroke="#3f3f46"
             strokeWidth="1.5"
           />
@@ -178,7 +191,7 @@ function AnalogMeter({
           <path
             d={`M ${cx - mirrorRadius * 0.82} ${cy - mirrorRadius * 0.56} A ${mirrorRadius} ${mirrorRadius} 0 0 1 ${cx + mirrorRadius * 0.82} ${cy - mirrorRadius * 0.56}`}
             fill="none"
-            stroke={`url(#mirror-${title})`}
+            stroke={`url(#mirror-${svgUid})`}
             strokeWidth="5"
             strokeLinecap="round"
           />
