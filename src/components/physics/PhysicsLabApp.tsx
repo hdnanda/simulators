@@ -8,6 +8,10 @@ import Exp3SeriesParallel from "./Exp3SeriesParallel";
 import Exp4Galvanometer from "./Exp4Galvanometer";
 import Exp5GalvanometerConversion from "./Exp5GalvanometerConversion";
 import Exp7PNJunctionDiode from "./Exp7PNJunctionDiode";
+import Exp8ConcaveMirror from "./Exp8ConcaveMirror";
+import Exp9ConvexLens from "./Exp9ConvexLens";
+import Exp10ConvexMirror from "./Exp10ConvexMirror";
+import Exp11ConcaveLens from "./Exp11ConcaveLens";
 import {
   Activity,
   Zap,
@@ -17,6 +21,10 @@ import {
   Cpu,
   RotateCcw,
   FlaskConical,
+  Eye,
+  Focus,
+  CircleDot,
+  ScanSearch,
 } from "lucide-react";
 
 interface ExperimentTab {
@@ -26,7 +34,7 @@ interface ExperimentTab {
   icon: React.ComponentType<{ className?: string }>;
   tag: string;
   practicalLabel: string;
-  section: "A" | "B";
+  section: "A" | "B" | "OPTICS";
 }
 
 const EXPERIMENTS: ExperimentTab[] = [
@@ -84,6 +92,42 @@ const EXPERIMENTS: ExperimentTab[] = [
     practicalLabel: "Practical 7",
     section: "B",
   },
+  {
+    id: "exp8_concave_mirror",
+    title: "8. Concave Mirror (u–v Method)",
+    shortTitle: "Concave Mirror (u–v)",
+    icon: Eye,
+    tag: "Reflection Bench",
+    practicalLabel: "Optics 1",
+    section: "OPTICS",
+  },
+  {
+    id: "exp9_convex_lens",
+    title: "9. Convex Lens (u–v Method)",
+    shortTitle: "Convex Lens (u–v)",
+    icon: Focus,
+    tag: "Refraction Bench",
+    practicalLabel: "Optics 2",
+    section: "OPTICS",
+  },
+  {
+    id: "exp10_convex_mirror",
+    title: "10. Convex Mirror using Convex Lens",
+    shortTitle: "Convex Mirror (Lens)",
+    icon: CircleDot,
+    tag: "Radius of Curv.",
+    practicalLabel: "Optics 3",
+    section: "OPTICS",
+  },
+  {
+    id: "exp11_concave_lens",
+    title: "11. Concave Lens using Convex Lens",
+    shortTitle: "Concave Lens (Lens)",
+    icon: ScanSearch,
+    tag: "Virtual Object",
+    practicalLabel: "Optics 4",
+    section: "OPTICS",
+  },
 ];
 
 export default function PhysicsLabApp() {
@@ -97,6 +141,10 @@ export default function PhysicsLabApp() {
     exp4_galvanometer: 404,
     exp5_galvanometer_conversion: 505,
     exp7_pn_diode: 707,
+    exp8_concave_mirror: 808,
+    exp9_convex_lens: 909,
+    exp10_convex_mirror: 1010,
+    exp11_concave_lens: 1111,
   });
 
   const handleResetActiveApparatus = () => {
@@ -109,7 +157,7 @@ export default function PhysicsLabApp() {
   return (
     <div className="flex flex-col lg:flex-row min-h-screen bg-black text-zinc-100 selection:bg-amber-500/30 selection:text-white font-sans">
       {/* ── LEFT SIDEBAR (Desktop) / TOP TABS (Mobile) ────────────────── */}
-      <aside className="w-full lg:w-72 xl:w-80 bg-zinc-950 border-b lg:border-b-0 lg:border-r border-zinc-800 flex-shrink-0 flex flex-col justify-between p-4 lg:p-5 lg:h-screen lg:sticky lg:top-0">
+      <aside className="w-full lg:w-72 xl:w-80 bg-zinc-950 border-b lg:border-b-0 lg:border-r border-zinc-800 flex-shrink-0 flex flex-col justify-between p-4 lg:p-5 lg:h-screen lg:sticky lg:top-0 lg:overflow-y-auto">
         <div className="space-y-6">
           {/* App Branding */}
           <div className="flex items-center gap-3">
@@ -210,6 +258,46 @@ export default function PhysicsLabApp() {
                 </button>
               );
             })}
+
+            <div className="text-[10px] font-mono uppercase text-zinc-500 font-bold px-2 pt-3 pb-1">
+              Section B • Ray Optics (Optical Bench)
+            </div>
+            {EXPERIMENTS.filter((e) => e.section === "OPTICS").map((exp) => {
+              const Icon = exp.icon;
+              const isActive = activeExperiment === exp.id;
+              return (
+                <button
+                  key={exp.id}
+                  type="button"
+                  onClick={() => setActiveExperiment(exp.id)}
+                  className={`w-full text-left p-3 rounded-xl border transition-all duration-150 flex items-center gap-3 ${
+                    isActive
+                      ? "bg-amber-500/10 border-amber-500 text-white shadow-[0_0_15px_rgba(245,158,11,0.15)] scale-[1.01]"
+                      : "bg-zinc-900/40 border-zinc-800/80 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900"
+                  }`}
+                >
+                  <div
+                    className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${
+                      isActive
+                        ? "bg-amber-500 text-black shadow-md"
+                        : "bg-zinc-800 text-zinc-400"
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-xs font-semibold truncate leading-tight">
+                      {exp.shortTitle}
+                    </div>
+                    <div className="text-[10px] font-mono text-zinc-500 mt-0.5 flex items-center gap-1.5">
+                      <span>{exp.practicalLabel}</span>
+                      <span>•</span>
+                      <span className="text-amber-400/80">{exp.tag}</span>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
           </div>
 
           {/* Exam Environment Notice */}
@@ -262,6 +350,22 @@ export default function PhysicsLabApp() {
 
         {activeExperiment === "exp7_pn_diode" && (
           <Exp7PNJunctionDiode sessionSeed={sessionSeeds.exp7_pn_diode} />
+        )}
+
+        {activeExperiment === "exp8_concave_mirror" && (
+          <Exp8ConcaveMirror sessionSeed={sessionSeeds.exp8_concave_mirror} />
+        )}
+
+        {activeExperiment === "exp9_convex_lens" && (
+          <Exp9ConvexLens sessionSeed={sessionSeeds.exp9_convex_lens} />
+        )}
+
+        {activeExperiment === "exp10_convex_mirror" && (
+          <Exp10ConvexMirror sessionSeed={sessionSeeds.exp10_convex_mirror} />
+        )}
+
+        {activeExperiment === "exp11_concave_lens" && (
+          <Exp11ConcaveLens sessionSeed={sessionSeeds.exp11_concave_lens} />
         )}
       </main>
     </div>

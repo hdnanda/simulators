@@ -4,7 +4,11 @@ export type ExperimentId =
   | "exp3_series_parallel"
   | "exp4_galvanometer"
   | "exp5_galvanometer_conversion"
-  | "exp7_pn_diode";
+  | "exp7_pn_diode"
+  | "exp8_concave_mirror"
+  | "exp9_convex_lens"
+  | "exp10_convex_mirror"
+  | "exp11_concave_lens";
 
 export interface MaterialOption {
   id: string;
