@@ -2,11 +2,14 @@
 
 import React, { useState, useMemo, useEffect } from "react";
 import {
+  BIOMOLECULE_DISPLAY_NAMES,
   BIOMOLECULE_REAGENTS,
+  BiomoleculeCheckResult,
   BiomoleculeReagentId,
   BiomoleculeTubeState,
   addReagentToTube,
   addSampleToTube,
+  checkBiomoleculeAnswer,
   createEmptyTube,
   emptyTubeBulk,
   evaluateTubeVisuals,
@@ -34,6 +37,9 @@ import {
   Wind,
   Pipette,
   Waves,
+  CheckCircle2,
+  XCircle,
+  Check,
 } from "lucide-react";
 
 interface BiomoleculeWorkbenchProps {
@@ -68,6 +74,14 @@ export default function BiomoleculeWorkbench({
   const [stopwatchRunning, setStopwatchRunning] = useState<boolean>(false);
   const [stopwatchSeconds, setStopwatchSeconds] = useState<number>(0);
 
+  // Biomolecule Deduction & Answer Checker State (React state only)
+  const [deductionInput, setDeductionInput] = useState<string>("");
+  const [deductionResult, setDeductionResult] = useState<BiomoleculeCheckResult>({
+    status: "empty",
+    message: "",
+  });
+  const [hasRevealedAnswer, setHasRevealedAnswer] = useState<boolean>(false);
+
   // Reset local workbench state when sessionSeed changes
   useEffect(() => {
     setTubes([
@@ -80,7 +94,15 @@ export default function BiomoleculeWorkbench({
     setTransferTargetId(2);
     setStopwatchRunning(false);
     setStopwatchSeconds(0);
+    setDeductionInput("");
+    setDeductionResult({ status: "empty", message: "" });
+    setHasRevealedAnswer(false);
   }, [sessionSeed]);
+
+  const handleCheckDeduction = () => {
+    const result = checkBiomoleculeAnswer(deductionInput, sessionConfig.specimen.id);
+    setDeductionResult(result);
+  };
 
   // Continuous physics, thermal, kinetics, hydrolysis, and settling simulation tick (250 ms)
   useEffect(() => {
@@ -317,14 +339,6 @@ export default function BiomoleculeWorkbench({
                     fill={specimen.color}
                     fillOpacity={specimen.opacity}
                   />
-                  {specimen.physicalState === "semi_solid" && (
-                    <g fill="#fef08a" fillOpacity="0.65">
-                      <circle cx="22" cy="54" r="2.2" />
-                      <circle cx="35" cy="48" r="1.8" />
-                      <circle cx="42" cy="60" r="2.4" />
-                      <circle cx="27" cy="66" r="1.7" />
-                    </g>
-                  )}
                   <rect x="15" y="42" width="34" height="14" rx="2" fill="#09090b" fillOpacity="0.78" stroke="#3f3f46" strokeWidth="0.7" />
                   <text x="32" y="52" textAnchor="middle" fill="#e4e4e7" fontSize="8" fontFamily="monospace" fontWeight="bold">
                     B1
@@ -786,6 +800,107 @@ export default function BiomoleculeWorkbench({
                   {activeVisuals.odourText}
                 </span>
               </div>
+            </div>
+          </div>
+
+          {/* Biomolecule Deduction & Answer Checker Box (Matches Salt Analysis) */}
+          <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-4 shadow-xl space-y-3">
+            <div className="flex items-center justify-between border-b border-zinc-800/80 pb-2">
+              <span className="text-xs font-mono font-bold text-zinc-200 uppercase tracking-wider flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                <span>Verify Your Answer</span>
+              </span>
+              <span className="text-[10px] font-mono text-zinc-500">
+                Self-Check
+              </span>
+            </div>
+
+            <p className="text-[11px] font-mono text-zinc-400">
+              Type what you think the unknown biomolecule is to check if your deduction is right:
+            </p>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleCheckDeduction();
+              }}
+              className="flex items-center gap-2"
+            >
+              <input
+                type="text"
+                value={deductionInput}
+                onChange={(e) => {
+                  setDeductionInput(e.target.value);
+                  if (deductionResult.status !== "empty") {
+                    setDeductionResult({ status: "empty", message: "" });
+                  }
+                }}
+                placeholder="e.g. Glucose, Starch, Protein..."
+                className="flex-1 bg-zinc-900 border border-zinc-700 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-xl px-3 py-2 text-xs font-mono text-white placeholder-zinc-500 outline-none transition"
+              />
+              <button
+                type="submit"
+                disabled={!deductionInput.trim()}
+                className={`px-3.5 py-2 rounded-xl text-xs font-mono font-bold transition flex items-center gap-1.5 ${
+                  deductionInput.trim()
+                    ? "bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-900/30 active:scale-95"
+                    : "bg-zinc-800 text-zinc-500 border border-zinc-700 cursor-not-allowed"
+                }`}
+              >
+                <Check className="w-3.5 h-3.5" />
+                <span>Check</span>
+              </button>
+            </form>
+
+            {/* Feedback Banner */}
+            {deductionResult.status !== "empty" && (
+              <div
+                className={`p-3 rounded-xl border text-xs font-mono transition-all flex items-start gap-2.5 ${
+                  deductionResult.status === "correct"
+                    ? "bg-emerald-950/50 border-emerald-500/60 text-emerald-200"
+                    : "bg-rose-950/40 border-rose-500/60 text-rose-200"
+                }`}
+              >
+                {deductionResult.status === "correct" ? (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 mt-0.5 flex-shrink-0" />
+                ) : (
+                  <XCircle className="w-4 h-4 text-rose-400 mt-0.5 flex-shrink-0" />
+                )}
+                <div className="flex-1 leading-relaxed">
+                  {deductionResult.message}
+                </div>
+              </div>
+            )}
+
+            {/* Reveal Answer Option */}
+            <div className="pt-1 flex items-center justify-between border-t border-zinc-800/60 text-[10px] font-mono">
+              {!hasRevealedAnswer ? (
+                <button
+                  type="button"
+                  onClick={() => setHasRevealedAnswer(true)}
+                  className="text-zinc-500 hover:text-amber-400 underline transition"
+                >
+                  Stuck? Reveal unknown biomolecule identity
+                </button>
+              ) : (
+                <div className="p-2.5 bg-zinc-900 border border-zinc-700 rounded-xl w-full text-zinc-300 space-y-1">
+                  <div className="text-amber-400 font-bold flex items-center justify-between">
+                    <span>
+                      Unknown biomolecule:{" "}
+                      <span className="text-white">
+                        {BIOMOLECULE_DISPLAY_NAMES[sessionConfig.specimen.id]}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setHasRevealedAnswer(false)}
+                      className="text-[9px] text-zinc-400 hover:text-zinc-200"
+                    >
+                      Hide
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>

@@ -75,11 +75,11 @@ export default function ChemistryLabApp({ onSwitchToPhysics }: ChemistryLabAppPr
     biomolecule_tests: 404,
   });
 
-  // Track session counter across browser page refreshes (React-only random for biomolecules)
+  // Track session counter across browser page refreshes (React-only uniform random for biomolecules)
   useEffect(() => {
     setSessionSeeds((prev) => ({
       ...prev,
-      biomolecule_tests: Math.floor(Math.random() * 900) + 100,
+      biomolecule_tests: 18 + Math.floor(Math.random() * 18),
     }));
     try {
       const stored = sessionStorage.getItem("chem_salt_seed");
@@ -99,7 +99,7 @@ export default function ChemistryLabApp({ onSwitchToPhysics }: ChemistryLabAppPr
     setSessionSeeds((prev) => {
       const nextVal =
         activeSection === "biomolecule_tests"
-          ? prev.biomolecule_tests + 1 + Math.floor(Math.random() * 8)
+          ? (Math.floor(prev.biomolecule_tests / 18) + 1) * 18 + Math.floor(Math.random() * 18)
           : prev[activeSection] + 1;
       if (typeof window !== "undefined" && activeSection === "salt_analysis") {
         try {

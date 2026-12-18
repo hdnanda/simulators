@@ -6,17 +6,13 @@ export type BiomoleculeId =
   | "fructose"
   | "sucrose"
   | "starch"
-  | "egg_albumin"
-  | "casein"
-  | "mustard_oil"
-  | "groundnut_oil"
-  | "ghee";
+  | "protein"
+  | "oil";
 
 export type BiomoleculePhysicalState =
   | "liquid"
   | "cloudy_dispersion"
-  | "viscous_oil"
-  | "semi_solid";
+  | "viscous_oil";
 
 export interface BiomoleculeSpecimen {
   id: BiomoleculeId;
@@ -66,51 +62,79 @@ export const BIOMOLECULE_SPECIMENS: BiomoleculeSpecimen[] = [
     density: 1.01,
   },
   {
-    id: "egg_albumin",
+    id: "protein",
     physicalState: "cloudy_dispersion",
-    color: "rgba(248, 250, 252, 0.45)",
-    opacity: 0.38,
+    color: "rgba(248, 250, 252, 0.46)",
+    opacity: 0.4,
     appearanceDescription: "Slightly cloudy, translucent pale opalescent aqueous dispersion; froths lightly when shaken.",
     odourNote: "Very faint organic odour.",
     density: 1.01,
   },
   {
-    id: "casein",
-    physicalState: "cloudy_dispersion",
-    color: "rgba(241, 245, 249, 0.62)",
-    opacity: 0.5,
-    appearanceDescription: "Translucent, faintly milky-white aqueous dispersion.",
-    odourNote: "Very faint mild odour.",
-    density: 1.01,
-  },
-  {
-    id: "mustard_oil",
-    physicalState: "viscous_oil",
-    color: "#eab308",
-    opacity: 0.78,
-    appearanceDescription: "Golden-yellow, translucent, viscous oily liquid.",
-    odourNote: "Characteristic mild oily aroma.",
-    density: 0.91,
-  },
-  {
-    id: "groundnut_oil",
+    id: "oil",
     physicalState: "viscous_oil",
     color: "#fef08a",
-    opacity: 0.68,
-    appearanceDescription: "Pale straw-yellow, translucent, viscous oily liquid.",
-    odourNote: "Faint, bland oily aroma.",
+    opacity: 0.74,
+    appearanceDescription: "Pale golden-yellow, translucent, viscous vegetable oil liquid, immiscible with water.",
+    odourNote: "Mild, bland oily aroma.",
     density: 0.92,
   },
-  {
-    id: "ghee",
-    physicalState: "semi_solid",
-    color: "#fde047",
-    opacity: 0.88,
-    appearanceDescription: "Pale golden-cream semi-solid granular fat at room temperature.",
-    odourNote: "Mild, characteristic fatty aroma.",
-    density: 0.91,
-  },
 ];
+
+export const BIOMOLECULE_DISPLAY_NAMES: Record<BiomoleculeId, string> = {
+  glucose: "Glucose",
+  fructose: "Fructose",
+  sucrose: "Sucrose",
+  starch: "Starch",
+  protein: "Protein",
+  oil: "Oil",
+};
+
+export interface BiomoleculeCheckResult {
+  status: "empty" | "correct" | "incorrect";
+  message: string;
+}
+
+function normalizeBiomoleculeAnswer(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+const ACCEPTED_BIOMOLECULE_ANSWERS: Record<BiomoleculeId, string[]> = {
+  glucose: ["glucose", "d glucose", "dglucose", "dextrose"],
+  fructose: ["fructose", "d fructose", "dfructose", "levulose"],
+  sucrose: ["sucrose", "saccharose", "table sugar", "cane sugar"],
+  starch: ["starch"],
+  protein: ["protein", "proteins"],
+  oil: ["oil", "oils", "lipid", "lipids", "fat", "fats", "vegetable oil"],
+};
+
+export function checkBiomoleculeAnswer(
+  rawInput: string,
+  actualId: BiomoleculeId
+): BiomoleculeCheckResult {
+  const normalized = normalizeBiomoleculeAnswer(rawInput);
+  if (!normalized) {
+    return { status: "empty", message: "" };
+  }
+
+  const accepted = ACCEPTED_BIOMOLECULE_ANSWERS[actualId] || [];
+  if (accepted.includes(normalized)) {
+    return {
+      status: "correct",
+      message: "Correct! Your identification is correct.",
+    };
+  }
+
+  return {
+    status: "incorrect",
+    message: "Incorrect identification. You may try again.",
+  };
+}
 
 export type BiomoleculeReagentId =
   | "molisch"
@@ -189,8 +213,7 @@ export interface BiomoleculeTubeState {
   effectiveFructose: number;
   effectiveSucrose: number;
   effectiveStarch: number;
-  effectiveAlbumin: number;
-  effectiveCasein: number;
+  effectiveProtein: number;
   effectiveLipid: number;
 
   reagents: Partial<Record<BiomoleculeReagentId, number>>;
@@ -252,16 +275,17 @@ export interface BiomoleculeSessionConfig {
 }
 
 export function getBiomoleculeSessionConfig(seed: number): BiomoleculeSessionConfig {
-  const n = BIOMOLECULE_SPECIMENS.length;
-  // Coprime stride 5 cycles cleanly through sugars, proteins, starch, and lipids across resets
-  const idx = ((Math.abs(seed) * 5 + 1) % n + n) % n;
+  const n = BIOMOLECULE_SPECIMENS.length; // 6 specimens
+  const s = Math.abs(seed);
+  const block = s % (n * 3); // 0..17 encodes equal 1/6 specimen & 1/3 concentration
+  const idx = block % n;
   const specimen = BIOMOLECULE_SPECIMENS[idx];
 
   // Vary concentration realistically for aqueous carbohydrates/proteins
   const concOptions = [0.32, 0.62, 0.95];
-  const concIdx = Math.abs(Math.floor(seed / n) + seed * 3) % concOptions.length;
+  const concIdx = Math.floor(block / n) % concOptions.length;
   const concentrationFactor =
-    specimen.physicalState === "viscous_oil" || specimen.physicalState === "semi_solid"
+    specimen.physicalState === "viscous_oil"
       ? 1.0
       : concOptions[concIdx];
 
@@ -302,8 +326,7 @@ export function createEmptyTube(id: number, label: string): BiomoleculeTubeState
     effectiveFructose: 0,
     effectiveSucrose: 0,
     effectiveStarch: 0,
-    effectiveAlbumin: 0,
-    effectiveCasein: 0,
+    effectiveProtein: 0,
     effectiveLipid: 0,
     reagents: {},
     reagentCounts: {},
@@ -354,14 +377,13 @@ export function addSampleToTube(
   const spec = config.specimen;
   const conc = config.concentrationFactor;
   const nextSampleVol = tube.sampleVolumeMl + volumeMl;
-  const isLipid = spec.id === "mustard_oil" || spec.id === "groundnut_oil" || spec.id === "ghee";
+  const isLipid = spec.id === "oil";
 
   let effGlucose = tube.effectiveGlucose;
   let effFructose = tube.effectiveFructose;
   let effSucrose = tube.effectiveSucrose;
   let effStarch = tube.effectiveStarch;
-  let effAlbumin = tube.effectiveAlbumin;
-  let effCasein = tube.effectiveCasein;
+  let effProtein = tube.effectiveProtein;
   let effLipid = tube.effectiveLipid;
 
   const addAmt = volumeMl * conc;
@@ -369,8 +391,7 @@ export function addSampleToTube(
   if (spec.id === "fructose") effFructose += addAmt;
   if (spec.id === "sucrose") effSucrose += addAmt;
   if (spec.id === "starch") effStarch += addAmt;
-  if (spec.id === "egg_albumin") effAlbumin += addAmt;
-  if (spec.id === "casein") effCasein += addAmt;
+  if (spec.id === "protein") effProtein += addAmt;
   if (isLipid) effLipid += volumeMl;
 
   const nextOil = isLipid ? tube.oilLayerVolumeMl + volumeMl : tube.oilLayerVolumeMl;
@@ -386,8 +407,7 @@ export function addSampleToTube(
     effectiveFructose: effFructose,
     effectiveSucrose: effSucrose,
     effectiveStarch: effStarch,
-    effectiveAlbumin: effAlbumin,
-    effectiveCasein: effCasein,
+    effectiveProtein: effProtein,
     effectiveLipid: effLipid,
     aqueousVolumeMl: nextAq,
     oilLayerVolumeMl: nextOil,
@@ -433,7 +453,7 @@ export function addReagentToTube(
 
   // Instant / rapid ambient chemical effects on reagent addition
   const netAcid = computeNetAcidity(nextReagents);
-  const hasProtein = tube.effectiveAlbumin + tube.effectiveCasein > 0;
+  const hasProtein = tube.effectiveProtein > 0;
 
   // Nitric acid causes immediate white protein coagulation
   if (reagentId === "conc_hno3" && hasProtein) {
@@ -568,8 +588,7 @@ export function transferBetweenTubes(
     effectiveFructose: target.effectiveFructose + source.effectiveFructose * f,
     effectiveSucrose: target.effectiveSucrose + source.effectiveSucrose * f,
     effectiveStarch: target.effectiveStarch + source.effectiveStarch * f,
-    effectiveAlbumin: target.effectiveAlbumin + source.effectiveAlbumin * f,
-    effectiveCasein: target.effectiveCasein + source.effectiveCasein * f,
+    effectiveProtein: target.effectiveProtein + source.effectiveProtein * f,
     effectiveLipid: target.effectiveLipid + source.effectiveLipid * f,
     reagents: nextTargetReagents,
     aqueousVolumeMl: target.aqueousVolumeMl + movedAq,
@@ -591,8 +610,7 @@ export function transferBetweenTubes(
     effectiveFructose: source.effectiveFructose * keep,
     effectiveSucrose: source.effectiveSucrose * keep,
     effectiveStarch: source.effectiveStarch * keep,
-    effectiveAlbumin: source.effectiveAlbumin * keep,
-    effectiveCasein: source.effectiveCasein * keep,
+    effectiveProtein: source.effectiveProtein * keep,
     effectiveLipid: source.effectiveLipid * keep,
     reagents: nextSourceReagents,
     aqueousVolumeMl: source.aqueousVolumeMl * keep,
@@ -640,7 +658,7 @@ export function stepTubeSimulation(
   const isAcidic = netAcid > 0.2;
   const isAlkalineOrNeutral = netAcid <= 0.25;
   const hasCarbohydrate = effGlucose + effFructose + effSucrose + effStarch > 0.01;
-  const hasProtein = tube.effectiveAlbumin + tube.effectiveCasein > 0.01;
+  const hasProtein = tube.effectiveProtein > 0.01;
   const hasLipid = tube.effectiveLipid > 0.01;
 
   // 2. Acid Hydrolysis (Sucrose -> Glucose + Fructose; also prolonged hot acid hydrolysis of starch)
@@ -758,29 +776,27 @@ export function stepTubeSimulation(
 
   // 10. Biuret Test (Protein + NaOH + CuSO4)
   if (hasProtein && (r.naoh || 0) > 0 && (r.cuso4 || 0) > 0 && netAcid < -0.3) {
-    const proteinStrength = tube.effectiveAlbumin * 1.0 + tube.effectiveCasein * 0.85;
+    const proteinStrength = tube.effectiveProtein;
     p.biuret = clamp(p.biuret + 0.5 * dtSeconds, 0, clamp(proteinStrength / 0.3, 0.55, 1.0));
   }
 
   // 11. Xanthoproteic Test (HNO3 yellow -> excess NaOH orange)
   if (hasProtein && (r.conc_hno3 || 0) > 0) {
-    const strengthFactor = tube.effectiveAlbumin > 0 ? 1.0 : 0.72; // egg albumin stronger aromatic content than casein
     if (nextTemp >= 50) {
-      p.xanthoYellow = clamp(p.xanthoYellow + 0.32 * strengthFactor * dtSeconds, 0, strengthFactor);
+      p.xanthoYellow = clamp(p.xanthoYellow + 0.32 * dtSeconds, 0, 1.0);
       p.coagulation = Math.max(p.coagulation, 0.9);
     } else {
       // Slow room temp faint yellow over time
-      p.xanthoYellow = clamp(p.xanthoYellow + 0.05 * strengthFactor * dtSeconds, 0, 0.38 * strengthFactor);
+      p.xanthoYellow = clamp(p.xanthoYellow + 0.05 * dtSeconds, 0, 0.38);
     }
     if (p.xanthoYellow >= 0.2 && netAcid < -0.25) {
-      p.xanthoOrange = clamp(p.xanthoOrange + 0.45 * strengthFactor * dtSeconds, 0, strengthFactor);
+      p.xanthoOrange = clamp(p.xanthoOrange + 0.45 * dtSeconds, 0, 1.0);
     }
   }
 
   // 12. Ninhydrin Test (Protein + Ninhydrin + Heat -> Blue-Violet)
   if (hasProtein && (r.ninhydrin || 0) > 0 && nextTemp >= 70 && netAcid < 1.8) {
-    const strengthFactor = tube.effectiveAlbumin > 0 ? 1.0 : 0.82;
-    p.ninhydrin = clamp(p.ninhydrin + 0.22 * strengthFactor * dtSeconds, 0, strengthFactor);
+    p.ninhydrin = clamp(p.ninhydrin + 0.22 * dtSeconds, 0, 1.0);
   }
 
   // 13. Protein thermal coagulation (heat alone)
@@ -876,22 +892,12 @@ export function evaluateTubeVisuals(tube: BiomoleculeTubeState): BiomoleculeVisu
     };
   }
 
-  // Dry / solid-only cases (e.g., Ghee at room temp without water, or KHSO4 solid crystals)
+  // Dry / solid-only cases (e.g., Oil alone or KHSO4 solid crystals)
   if (tube.aqueousVolumeMl <= 0.01 && tube.acidLayerVolumeMl <= 0.01) {
-    if (spec?.id === "ghee" && tube.temperatureC < 42) {
-      hasDrySolid = true;
-      drySolidColor = "#fde047";
-      liquidColor = "#fde047";
-      liquidOpacity = 0.2;
-      observations.push("Pale golden-cream semi-solid granular fat resting at the bottom of the tube.");
-    } else if (tube.oilLayerVolumeMl > 0) {
-      liquidColor = spec?.id === "mustard_oil" ? "#eab308" : "#fef08a";
-      liquidOpacity = spec?.id === "mustard_oil" ? 0.78 : 0.7;
-      observations.push(
-        spec?.id === "ghee" && tube.temperatureC >= 42
-          ? "Semi-solid fat has melted into a clear pale-yellow oily liquid."
-          : "Translucent yellowish viscous oil in the tube."
-      );
+    if (tube.oilLayerVolumeMl > 0) {
+      liquidColor = "#fef08a";
+      liquidOpacity = 0.74;
+      observations.push("Translucent pale golden-yellow viscous oil in the tube.");
     }
     if ((r.khso4 || 0) > 0) {
       hasDrySolid = true;
@@ -904,14 +910,10 @@ export function evaluateTubeVisuals(tube: BiomoleculeTubeState): BiomoleculeVisu
       liquidColor = "#f1f5f9";
       liquidOpacity = 0.44;
       observations.push("Slightly opalescent, cloudy aqueous mixture.");
-    } else if (tube.effectiveAlbumin > 0.01) {
+    } else if (tube.effectiveProtein > 0.01) {
       liquidColor = "#f8fafc";
-      liquidOpacity = 0.36;
+      liquidOpacity = 0.4;
       observations.push("Slightly cloudy, translucent dispersion.");
-    } else if (tube.effectiveCasein > 0.01) {
-      liquidColor = "#f1f5f9";
-      liquidOpacity = 0.48;
-      observations.push("Faintly milky-translucent dispersion.");
     } else if (tube.sampleType) {
       liquidColor = "rgba(241, 245, 249, 0.2)";
       liquidOpacity = 0.22;
@@ -942,7 +944,7 @@ export function evaluateTubeVisuals(tube: BiomoleculeTubeState): BiomoleculeVisu
     if ((r.cuso4 || 0) > 0) {
       liquidColor = "#38bdf8";
       liquidOpacity = 0.45;
-      if ((r.naoh || 0) > 0 && netAcid < -0.3 && tube.effectiveAlbumin + tube.effectiveCasein <= 0.01) {
+      if ((r.naoh || 0) > 0 && netAcid < -0.3 && tube.effectiveProtein <= 0.01) {
         precipitateColor = "#60a5fa";
         precipitateType = "gelatinous";
         precipitateAmount = 0.55;
@@ -983,19 +985,11 @@ export function evaluateTubeVisuals(tube: BiomoleculeTubeState): BiomoleculeVisu
     observations.push("Layers have mixed; a diffuse dark purplish-violet coloration is dispersed throughout the liquid.");
   }
 
-  // Oil / fat immiscibility over aqueous phase
+  // Oil immiscibility over aqueous phase
   if (tube.oilLayerVolumeMl > 0.05 && (tube.aqueousVolumeMl > 0.05 || tube.acidLayerVolumeMl > 0.05)) {
     upperOilLayerRatio = clamp(tube.oilLayerVolumeMl / totalVol, 0.12, 0.65);
-    if (spec?.id === "mustard_oil") {
-      upperOilLayerColor = "#eab308";
-      upperOilLayerOpacity = 0.85;
-    } else if (spec?.id === "ghee" && tube.temperatureC < 42) {
-      upperOilLayerColor = "#fef08a";
-      upperOilLayerOpacity = 0.92;
-    } else {
-      upperOilLayerColor = "#fef08a";
-      upperOilLayerOpacity = 0.78;
-    }
+    upperOilLayerColor = "#fef08a";
+    upperOilLayerOpacity = 0.8;
     observations.push(
       tube.precipitateSettling < 0.35
         ? "Turbid emulsion droplets dispersing briefly before separating back into two layers."
@@ -1189,7 +1183,7 @@ export function evaluateTubeVisuals(tube: BiomoleculeTubeState): BiomoleculeVisu
   }
 
   // Xanthoproteic Test visual (Yellow state -> Orange state)
-  if ((r.conc_hno3 || 0) > 0 && tube.effectiveAlbumin + tube.effectiveCasein > 0.01) {
+  if ((r.conc_hno3 || 0) > 0 && tube.effectiveProtein > 0.01) {
     if (p.xanthoOrange > 0.2) {
       liquidColor = "#ea580c";
       liquidOpacity = 0.82;
@@ -1210,7 +1204,7 @@ export function evaluateTubeVisuals(tube: BiomoleculeTubeState): BiomoleculeVisu
       precipitateAmount = 0.6;
       observations.push("A white coagulated precipitate forms immediately upon adding nitric acid.");
     }
-  } else if (p.coagulation > 0.35 && tube.effectiveAlbumin + tube.effectiveCasein > 0.01) {
+  } else if (p.coagulation > 0.35 && tube.effectiveProtein > 0.01) {
     precipitateColor = "#f8fafc";
     precipitateType = "flocculent";
     precipitateAmount = 0.5;
