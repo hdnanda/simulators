@@ -1,6 +1,6 @@
 // Chemistry Lab Simulation Data & Reaction Engines
 
-export type SectionId = "salt_analysis" | "redox_titration" | "organic_tests";
+export type SectionId = "salt_analysis" | "redox_titration" | "organic_tests" | "biomolecule_tests";
 
 // ============================================================================
 // SECTION 1: SALT ANALYSIS DATA TYPES & REACTION RULES

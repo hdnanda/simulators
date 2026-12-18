@@ -8,8 +8,24 @@ export interface ChemicalTestTubeProps {
   liquidOpacity?: number; // 0 to 1
   precipitateColor?: string;
   precipitateType?: "curdy" | "gelatinous" | "heavy" | "crystalline" | "flocculent" | "fine" | "dense" | "powder" | "milky";
+  precipitateAmount?: number; // 0 to 1
+  precipitateSettling?: number; // 0 = suspended particles, 1 = settled at bottom
   hasSilverMirror?: boolean;
+  silverMirrorCoverage?: number; // 0 to 1
+  silverMirrorPatchy?: boolean;
   hasBrownRing?: boolean;
+  lowerLayerColor?: string;
+  lowerLayerOpacity?: number;
+  lowerLayerRatio?: number; // fraction of liquid height from bottom
+  upperOilLayerColor?: string;
+  upperOilLayerOpacity?: number;
+  upperOilLayerRatio?: number; // fraction of liquid height from top
+  interfaceBand?: {
+    positionFromBottomRatio: number;
+    color: string;
+    opacity: number;
+    thicknessPx?: number;
+  };
   hasEffervescence?: boolean;
   bubbleRate?: number; // 1 to 10
   hasVapor?: boolean;
@@ -28,6 +44,8 @@ export interface ChemicalTestTubeProps {
   layerType?: "ester_droplets" | "insoluble_globule" | "azo_dye";
   hasFoulOdor?: boolean;
   onClick?: () => void;
+  onDragOver?: React.DragEventHandler<HTMLDivElement>;
+  onDrop?: React.DragEventHandler<HTMLDivElement>;
 }
 
 export default function ChemicalTestTube({
@@ -36,8 +54,19 @@ export default function ChemicalTestTube({
   liquidOpacity = 0.3,
   precipitateColor,
   precipitateType = "heavy",
+  precipitateAmount = 0.85,
+  precipitateSettling = 1,
   hasSilverMirror = false,
+  silverMirrorCoverage = 1,
+  silverMirrorPatchy = false,
   hasBrownRing = false,
+  lowerLayerColor,
+  lowerLayerOpacity = 0.4,
+  lowerLayerRatio = 0,
+  upperOilLayerColor,
+  upperOilLayerOpacity = 0.8,
+  upperOilLayerRatio = 0,
+  interfaceBand,
   hasEffervescence = false,
   bubbleRate = 5,
   hasVapor = false,
@@ -52,6 +81,8 @@ export default function ChemicalTestTube({
   layerType,
   hasFoulOdor = false,
   onClick,
+  onDragOver,
+  onDrop,
 }: ChemicalTestTubeProps) {
   // Tube geometry in SVG
   const tubeWidth = 54;
@@ -80,9 +111,30 @@ export default function ChemicalTestTube({
     }));
   }, [hasEffervescence, currentLiquidHeight, bubbleRate, tubeWidth, tubeHeight]);
 
+  // Suspended particles for settling physics (deterministic layout)
+  const suspendedParticles = React.useMemo(() => {
+    if (!precipitateColor || precipitateSettling >= 0.88 || currentLiquidHeight <= 15) return [];
+    const count = Math.max(8, Math.round(28 * precipitateAmount * (1 - precipitateSettling * 0.6)));
+    return Array.from({ length: count }, (_, i) => ({
+      id: i,
+      cx: 6 + ((i * 13 + 7) % (tubeWidth - 12)),
+      cy:
+        liquidTopY +
+        6 +
+        (((i * 23 + 11) % Math.max(10, Math.round(currentLiquidHeight - 16))) *
+          (0.35 + 0.65 * (1 - precipitateSettling))) +
+        precipitateSettling * Math.max(0, currentLiquidHeight - 28) * 0.45,
+      r: 1.0 + (i % 3) * 0.65,
+    }));
+  }, [precipitateColor, precipitateSettling, precipitateAmount, currentLiquidHeight, liquidTopY, tubeWidth]);
+
+  const settledHeightFactor = Math.max(0.15, Math.min(1, precipitateAmount * (0.25 + 0.75 * precipitateSettling)));
+
   return (
     <div
       onClick={onClick}
+      onDragOver={onDragOver}
+      onDrop={onDrop}
       className={`relative inline-flex flex-col items-center select-none cursor-pointer transition-transform ${
         isSelected ? "scale-105" : "hover:scale-[1.02]"
       }`}
@@ -227,6 +279,74 @@ export default function ChemicalTestTube({
                   fillOpacity={liquidOpacity}
                 />
 
+                {/* Distinct Dense Lower Liquid Layer (e.g. Conc. H2SO4 in Molisch's Test) */}
+                {lowerLayerColor && lowerLayerRatio > 0 && (
+                  <rect
+                    x="0"
+                    y={tubeHeight - 12 - currentLiquidHeight * lowerLayerRatio}
+                    width={tubeWidth}
+                    height={currentLiquidHeight * lowerLayerRatio + 12}
+                    fill={lowerLayerColor}
+                    fillOpacity={lowerLayerOpacity}
+                  />
+                )}
+
+                {/* Distinct Immiscible Upper Oil / Fat Layer */}
+                {upperOilLayerColor && upperOilLayerRatio > 0 && (
+                  <g>
+                    <rect
+                      x="0"
+                      y={liquidTopY}
+                      width={tubeWidth}
+                      height={Math.max(8, currentLiquidHeight * upperOilLayerRatio)}
+                      fill={upperOilLayerColor}
+                      fillOpacity={upperOilLayerOpacity}
+                    />
+                    <line
+                      x1="2"
+                      y1={liquidTopY + Math.max(8, currentLiquidHeight * upperOilLayerRatio)}
+                      x2={tubeWidth - 2}
+                      y2={liquidTopY + Math.max(8, currentLiquidHeight * upperOilLayerRatio)}
+                      stroke="#ca8a04"
+                      strokeOpacity="0.6"
+                      strokeWidth="0.9"
+                    />
+                  </g>
+                )}
+
+                {/* Spatially Localized Interface Ring (e.g. Molisch's Violet Ring) */}
+                {interfaceBand && currentLiquidHeight >= 14 && (
+                  <g>
+                    {(() => {
+                      const bandY =
+                        tubeHeight -
+                        12 -
+                        currentLiquidHeight * Math.max(0.1, Math.min(0.88, interfaceBand.positionFromBottomRatio));
+                      const thick = interfaceBand.thicknessPx || 5;
+                      return (
+                        <>
+                          <rect
+                            x="1"
+                            y={bandY - thick * 0.9}
+                            width={tubeWidth - 2}
+                            height={thick * 1.8}
+                            fill={interfaceBand.color}
+                            fillOpacity={interfaceBand.opacity * 0.4}
+                          />
+                          <rect
+                            x="1"
+                            y={bandY - thick / 2}
+                            width={tubeWidth - 2}
+                            height={thick}
+                            fill={interfaceBand.color}
+                            fillOpacity={interfaceBand.opacity}
+                          />
+                        </>
+                      );
+                    })()}
+                  </g>
+                )}
+
                 {/* Curved Meniscus surface line */}
                 <ellipse
                   cx={tubeWidth / 2}
@@ -234,7 +354,7 @@ export default function ChemicalTestTube({
                   rx={tubeWidth / 2 - 2}
                   ry={3.5}
                   fill="url(#meniscusGrad)"
-                  stroke={liquidColor}
+                  stroke={upperOilLayerColor || liquidColor}
                   strokeWidth="0.8"
                   strokeOpacity="0.8"
                 />
@@ -283,9 +403,28 @@ export default function ChemicalTestTube({
                   </g>
                 )}
 
-                {/* Precipitate at bottom */}
-                {precipitateColor && (
+                {/* Suspended Precipitate Particles (before settling or after shaking) */}
+                {suspendedParticles.length > 0 && precipitateColor && (
                   <g>
+                    {suspendedParticles.map((pt) => (
+                      <circle
+                        key={pt.id}
+                        cx={pt.cx}
+                        cy={Math.min(tubeHeight - 16, Math.max(liquidTopY + 4, pt.cy))}
+                        r={pt.r}
+                        fill={precipitateColor}
+                        fillOpacity={Math.max(0.25, (1 - precipitateSettling) * 0.9)}
+                      />
+                    ))}
+                  </g>
+                )}
+
+                {/* Settled Precipitate at bottom */}
+                {precipitateColor && precipitateSettling > 0.12 && (
+                  <g
+                    transform={`translate(0, ${(1 - settledHeightFactor) * 18})`}
+                    opacity={Math.min(1, 0.25 + precipitateSettling * 0.75)}
+                  >
                     {precipitateType === "curdy" && (
                       <path
                         d={`
@@ -301,7 +440,7 @@ export default function ChemicalTestTube({
                       />
                     )}
 
-                    {precipitateType === "gelatinous" && (
+                    {(precipitateType === "gelatinous" || precipitateType === "flocculent") && (
                       <path
                         d={`
                           M 4 ${tubeHeight - 42}
@@ -312,11 +451,15 @@ export default function ChemicalTestTube({
                           Z
                         `}
                         fill={precipitateColor}
-                        fillOpacity="0.65"
+                        fillOpacity={precipitateType === "flocculent" ? "0.8" : "0.65"}
                       />
                     )}
 
-                    {(precipitateType === "heavy" || precipitateType === "dense" || precipitateType === "fine") && (
+                    {(precipitateType === "heavy" ||
+                      precipitateType === "dense" ||
+                      precipitateType === "fine" ||
+                      precipitateType === "powder" ||
+                      precipitateType === "milky") && (
                       <path
                         d={`
                           M 4 ${tubeHeight - 28}
@@ -326,7 +469,7 @@ export default function ChemicalTestTube({
                           Z
                         `}
                         fill={precipitateColor}
-                        fillOpacity="0.95"
+                        fillOpacity={precipitateType === "fine" ? "0.85" : "0.95"}
                       />
                     )}
 
@@ -428,13 +571,13 @@ export default function ChemicalTestTube({
             )}
 
             {/* Silver Mirror Coat (Tollens' reaction deposit along inside glass) */}
-            {hasSilverMirror && (
-              <g>
+            {hasSilverMirror && silverMirrorCoverage > 0.05 && (
+              <g opacity={Math.max(0.25, Math.min(1, silverMirrorCoverage))}>
                 {/* Left wall silver deposit */}
                 <path
                   d={`
-                    M 2 45
-                    L 14 45
+                    M 2 ${Math.round(tubeHeight - 45 - silverMirrorCoverage * 115)}
+                    L 14 ${Math.round(tubeHeight - 45 - silverMirrorCoverage * 115)}
                     L 14 ${tubeHeight - cornerRadius}
                     A ${cornerRadius} ${cornerRadius} 0 0 1 ${tubeWidth - 2} ${tubeHeight - 8}
                     L ${tubeWidth - 2} ${tubeHeight - cornerRadius}
@@ -442,21 +585,47 @@ export default function ChemicalTestTube({
                     Z
                   `}
                   fill="url(#silverMirror)"
+                  strokeDasharray={silverMirrorPatchy ? "6 2" : undefined}
                 />
                 {/* Right wall silver deposit */}
                 <path
                   d={`
-                    M ${tubeWidth - 14} 45
-                    L ${tubeWidth - 2} 45
+                    M ${tubeWidth - 14} ${Math.round(tubeHeight - 45 - silverMirrorCoverage * 115)}
+                    L ${tubeWidth - 2} ${Math.round(tubeHeight - 45 - silverMirrorCoverage * 115)}
                     L ${tubeWidth - 2} ${tubeHeight - cornerRadius}
                     L ${tubeWidth - 14} ${tubeHeight - cornerRadius}
                     Z
                   `}
                   fill="url(#silverMirror)"
                 />
+                {/* Dark silver colloidal flecks when patchy/gradual */}
+                {silverMirrorPatchy && (
+                  <g fill="#334155" fillOpacity="0.75">
+                    <circle cx="8" cy={tubeHeight - 60} r="1.4" />
+                    <circle cx={tubeWidth - 8} cy={tubeHeight - 75} r="1.6" />
+                    <circle cx="11" cy={tubeHeight - 48} r="1.1" />
+                    <circle cx={tubeWidth - 10} cy={tubeHeight - 54} r="1.3" />
+                  </g>
+                )}
                 {/* Mirror high-shine streaks */}
-                <line x1="6" y1="55" x2="6" y2={tubeHeight - 35} stroke="#ffffff" strokeWidth="2.5" strokeOpacity="0.9" />
-                <line x1="10" y1="65" x2="10" y2={tubeHeight - 45} stroke="#cbd5e1" strokeWidth="1" strokeOpacity="0.7" />
+                <line
+                  x1="6"
+                  y1={Math.round(tubeHeight - 40 - silverMirrorCoverage * 105)}
+                  x2="6"
+                  y2={tubeHeight - 35}
+                  stroke="#ffffff"
+                  strokeWidth="2.5"
+                  strokeOpacity={0.4 + silverMirrorCoverage * 0.5}
+                />
+                <line
+                  x1="10"
+                  y1={Math.round(tubeHeight - 32 - silverMirrorCoverage * 95)}
+                  x2="10"
+                  y2={tubeHeight - 45}
+                  stroke="#cbd5e1"
+                  strokeWidth="1"
+                  strokeOpacity="0.7"
+                />
               </g>
             )}
 

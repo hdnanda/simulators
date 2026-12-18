@@ -14,7 +14,6 @@ import {
 } from "./chemistryData";
 import ChemicalTestTube from "./ChemicalTestTube";
 import ChemistryNotebookTable from "./ChemistryNotebookTable";
-import EquationCheckCard from "./EquationCheckCard";
 import {
   FlaskConical,
   Flame,
@@ -960,12 +959,6 @@ export default function OrganicTestsWorkbench({
               )}
             </div>
           </div>
-
-          {/* Check Your Equation Card */}
-          <EquationCheckCard
-            section="organic"
-            unlockedId={deductionResult.status === "correct" || hasRevealedAnswer ? unknownCompound.id : null}
-          />
         </div>
       </div>
 

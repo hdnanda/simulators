@@ -16,7 +16,6 @@ import {
 import ChemicalTestTube from "./ChemicalTestTube";
 import FlameTestView from "./FlameTestView";
 import ChemistryNotebookTable from "./ChemistryNotebookTable";
-import EquationCheckCard from "./EquationCheckCard";
 import {
   FlaskConical,
   Flame,
@@ -1012,12 +1011,6 @@ export default function SaltAnalysisWorkbench({
               )}
             </div>
           </div>
-
-          {/* Check Your Equation Card */}
-          <EquationCheckCard
-            section="salt"
-            unlockedId={deductionResult.status === "correct" || hasRevealedAnswer ? unknownSalt.id : null}
-          />
         </div>
       </div>
 

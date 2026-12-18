@@ -5,12 +5,14 @@ import { SectionId } from "./chemistryData";
 import SaltAnalysisWorkbench from "./SaltAnalysisWorkbench";
 import RedoxTitrationWorkbench from "./RedoxTitrationWorkbench";
 import OrganicTestsWorkbench from "./OrganicTestsWorkbench";
+import BiomoleculeWorkbench from "./BiomoleculeWorkbench";
 import {
   FlaskConical,
   Scale,
   Sparkles,
   RotateCcw,
   ShieldAlert,
+  Microscope,
 } from "lucide-react";
 
 interface SectionTab {
@@ -47,6 +49,14 @@ const SECTIONS: SectionTab[] = [
     icon: Sparkles,
     accentColor: "text-emerald-400 border-emerald-500 bg-emerald-500/10",
   },
+  {
+    id: "biomolecule_tests",
+    title: "4. Biomolecule Identification",
+    shortTitle: "Biomolecule Identification",
+    subtitle: "Qualitative Biomolecule Tests",
+    icon: Microscope,
+    accentColor: "text-cyan-400 border-cyan-500 bg-cyan-500/10",
+  },
 ];
 
 interface ChemistryLabAppProps {
@@ -62,10 +72,15 @@ export default function ChemistryLabApp({ onSwitchToPhysics }: ChemistryLabAppPr
     salt_analysis: 100,
     redox_titration: 202,
     organic_tests: 303,
+    biomolecule_tests: 404,
   });
 
-  // Track session counter across browser page refreshes
+  // Track session counter across browser page refreshes (React-only random for biomolecules)
   useEffect(() => {
+    setSessionSeeds((prev) => ({
+      ...prev,
+      biomolecule_tests: Math.floor(Math.random() * 900) + 100,
+    }));
     try {
       const stored = sessionStorage.getItem("chem_salt_seed");
       if (stored !== null) {
@@ -82,7 +97,10 @@ export default function ChemistryLabApp({ onSwitchToPhysics }: ChemistryLabAppPr
 
   const handleResetActiveSection = () => {
     setSessionSeeds((prev) => {
-      const nextVal = prev[activeSection] + 1;
+      const nextVal =
+        activeSection === "biomolecule_tests"
+          ? prev.biomolecule_tests + 1 + Math.floor(Math.random() * 8)
+          : prev[activeSection] + 1;
       if (typeof window !== "undefined" && activeSection === "salt_analysis") {
         try {
           sessionStorage.setItem("chem_salt_seed", nextVal.toString());
@@ -146,7 +164,9 @@ export default function ChemistryLabApp({ onSwitchToPhysics }: ChemistryLabAppPr
                           ? "bg-amber-500 text-black shadow-md"
                           : sec.id === "redox_titration"
                           ? "bg-purple-500 text-white shadow-md"
-                          : "bg-emerald-500 text-black shadow-md"
+                          : sec.id === "organic_tests"
+                          ? "bg-emerald-500 text-black shadow-md"
+                          : "bg-cyan-500 text-black shadow-md"
                         : "bg-zinc-800 text-zinc-400"
                     }`}
                   >
@@ -229,6 +249,14 @@ export default function ChemistryLabApp({ onSwitchToPhysics }: ChemistryLabAppPr
           <OrganicTestsWorkbench
             key={sessionSeeds.organic_tests}
             sessionSeed={sessionSeeds.organic_tests}
+            onResetSession={handleResetActiveSection}
+          />
+        )}
+
+        {activeSection === "biomolecule_tests" && (
+          <BiomoleculeWorkbench
+            key={sessionSeeds.biomolecule_tests}
+            sessionSeed={sessionSeeds.biomolecule_tests}
             onResetSession={handleResetActiveSection}
           />
         )}
