@@ -269,7 +269,7 @@ export default function OpticalObserverView({
                   ? "bg-amber-500 text-black font-bold"
                   : "text-zinc-400 hover:text-zinc-200"
               }`}
-              title="Look from 0 cm end toward 150 cm"
+              title="Look from 0 cm end toward 100 cm"
             >
               <span>From Left End →</span>
             </button>
@@ -281,7 +281,7 @@ export default function OpticalObserverView({
                   ? "bg-amber-500 text-black font-bold"
                   : "text-zinc-400 hover:text-zinc-200"
               }`}
-              title="Look from 150 cm end toward 0 cm"
+              title="Look from 100 cm end toward 0 cm"
             >
               <span>← From Right End</span>
             </button>

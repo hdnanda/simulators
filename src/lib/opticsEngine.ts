@@ -4,7 +4,7 @@
  * finite aperture projection, virtual/real image classification, and observer eye-shift parallax.
  */
 
-export const BENCH_LENGTH_CM = 150;
+export const BENCH_LENGTH_CM = 100;
 export const OPTICAL_AXIS_HEIGHT_CM = 18.0;
 export const DEFAULT_APERTURE_RADIUS_CM = 3.2;
 export const STAND_BASE_HALF_WIDTH_CM = 1.75; // 3.5 cm physical saddle base length on rail

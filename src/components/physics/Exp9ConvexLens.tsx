@@ -17,8 +17,8 @@ export default function Exp9ConvexLens({ sessionSeed }: Exp9ConvexLensProps) {
       return x - Math.floor(x);
     };
 
-    // Positive Cartesian focal length for biconvex lens (+14.5 cm to +20.0 cm)
-    const focal = Number((14.5 + pseudo(1) * 5.5).toFixed(2));
+    // Positive Cartesian focal length for biconvex lens (+11.0 cm to +15.0 cm) suited for 100 cm bench
+    const focal = Number((11.0 + pseudo(1) * 4.0).toFixed(2));
     const offsetO = (pseudo(2) - 0.5) * 0.7;
     const offsetI = (pseudo(3) - 0.5) * 0.7;
 
@@ -28,7 +28,7 @@ export default function Exp9ConvexLens({ sessionSeed }: Exp9ConvexLensProps) {
         role: "object",
         kind: "needle",
         label: "O",
-        z: 40,
+        z: 26,
         x: Number((offsetO * 0.35).toFixed(2)),
         tipY: Number((OPTICAL_AXIS_HEIGHT_CM - 0.55).toFixed(2)),
         shaftBottomY: 11.5,
@@ -41,7 +41,7 @@ export default function Exp9ConvexLens({ sessionSeed }: Exp9ConvexLensProps) {
         role: "convex_lens",
         kind: "lens",
         label: "L",
-        z: 75,
+        z: 50,
         x: 0,
         tipY: OPTICAL_AXIS_HEIGHT_CM,
         shaftBottomY: 11.5,
@@ -55,7 +55,7 @@ export default function Exp9ConvexLens({ sessionSeed }: Exp9ConvexLensProps) {
         role: "image_ref",
         kind: "needle",
         label: "I",
-        z: 105,
+        z: 70,
         x: Number((offsetI * 0.45).toFixed(2)),
         tipY: Number((OPTICAL_AXIS_HEIGHT_CM + 0.6).toFixed(2)),
         shaftBottomY: 11.5,

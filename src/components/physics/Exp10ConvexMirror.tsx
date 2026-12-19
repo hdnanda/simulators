@@ -17,9 +17,9 @@ export default function Exp10ConvexMirror({ sessionSeed }: Exp10ConvexMirrorProp
       return x - Math.floor(x);
     };
 
-    // Auxiliary convex lens (+14.5 to +17.5 cm) and convex mirror (+10.5 to +13.5 cm -> R = 21 to 27 cm)
-    const focalLens = Number((14.5 + pseudo(1) * 3.0).toFixed(2));
-    const focalMirror = Number((10.5 + pseudo(2) * 3.0).toFixed(2));
+    // Auxiliary convex lens (+11.0 to +13.5 cm) and convex mirror (+7.5 to +10.0 cm -> R = 15 to 20 cm) for 100 cm bench
+    const focalLens = Number((11.0 + pseudo(1) * 2.5).toFixed(2));
+    const focalMirror = Number((7.5 + pseudo(2) * 2.5).toFixed(2));
     const offsetO = (pseudo(3) - 0.5) * 0.6;
 
     const stands: BenchStand[] = [
@@ -28,7 +28,7 @@ export default function Exp10ConvexMirror({ sessionSeed }: Exp10ConvexMirrorProp
         role: "object",
         kind: "needle",
         label: "O",
-        z: 22,
+        z: 12,
         x: 0,
         tipY: Number((OPTICAL_AXIS_HEIGHT_CM - 0.4 + offsetO * 0.3).toFixed(2)),
         shaftBottomY: 11.5,
@@ -41,7 +41,7 @@ export default function Exp10ConvexMirror({ sessionSeed }: Exp10ConvexMirrorProp
         role: "convex_lens",
         kind: "lens",
         label: "L",
-        z: 46,
+        z: 30,
         x: 0,
         tipY: OPTICAL_AXIS_HEIGHT_CM,
         shaftBottomY: 11.5,
@@ -55,7 +55,7 @@ export default function Exp10ConvexMirror({ sessionSeed }: Exp10ConvexMirrorProp
         role: "convex_mirror",
         kind: "mirror",
         label: "M",
-        z: 70,
+        z: 48,
         x: 0,
         tipY: OPTICAL_AXIS_HEIGHT_CM,
         shaftBottomY: 11.5,
@@ -70,7 +70,7 @@ export default function Exp10ConvexMirror({ sessionSeed }: Exp10ConvexMirrorProp
         role: "image_ref",
         kind: "needle",
         label: "I",
-        z: 96,
+        z: 66,
         x: 0,
         tipY: Number((OPTICAL_AXIS_HEIGHT_CM + 0.5).toFixed(2)),
         shaftBottomY: 11.5,

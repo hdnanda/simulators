@@ -43,7 +43,7 @@ export default function OpticalBenchWorkbench({
         role: "screen",
         kind: "screen",
         label: "S",
-        z: hasConcaveMirror ? 114 : 96,
+        z: hasConcaveMirror ? 76 : 64,
         x: 0,
         tipY: OPTICAL_AXIS_HEIGHT_CM,
         shaftBottomY: 11.5,
@@ -155,7 +155,7 @@ export default function OpticalBenchWorkbench({
             {title}
           </h3>
           <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-800 text-zinc-400 border border-zinc-700">
-            150 CM OPTICAL BENCH • EXAM MODE
+            100 CM OPTICAL BENCH • EXAM MODE
           </span>
         </div>
 

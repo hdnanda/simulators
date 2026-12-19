@@ -17,8 +17,8 @@ export default function Exp8ConcaveMirror({ sessionSeed }: Exp8ConcaveMirrorProp
       return x - Math.floor(x);
     };
 
-    // Negative Cartesian focal length for concave mirror (-14.0 cm to -19.0 cm)
-    const focalMag = Number((14.0 + pseudo(1) * 5.0).toFixed(2));
+    // Negative Cartesian focal length for concave mirror (-10.5 cm to -14.5 cm) suited for 100 cm bench
+    const focalMag = Number((10.5 + pseudo(1) * 4.0).toFixed(2));
     const offsetO = (pseudo(2) - 0.5) * 0.8;
     const offsetI = (pseudo(3) - 0.5) * 0.8;
 
@@ -28,7 +28,7 @@ export default function Exp8ConcaveMirror({ sessionSeed }: Exp8ConcaveMirrorProp
         role: "concave_mirror",
         kind: "mirror",
         label: "M",
-        z: 136,
+        z: 90,
         x: 0,
         tipY: OPTICAL_AXIS_HEIGHT_CM,
         shaftBottomY: 11.5,
@@ -43,7 +43,7 @@ export default function Exp8ConcaveMirror({ sessionSeed }: Exp8ConcaveMirrorProp
         role: "object",
         kind: "needle",
         label: "O",
-        z: 92,
+        z: 56,
         x: 0,
         tipY: Number((OPTICAL_AXIS_HEIGHT_CM - 0.6 + offsetO * 0.4).toFixed(2)),
         shaftBottomY: 11.5,
@@ -56,7 +56,7 @@ export default function Exp8ConcaveMirror({ sessionSeed }: Exp8ConcaveMirrorProp
         role: "image_ref",
         kind: "needle",
         label: "I",
-        z: 62,
+        z: 38,
         x: Number((offsetI * 0.5).toFixed(2)),
         tipY: Number((OPTICAL_AXIS_HEIGHT_CM + 0.65).toFixed(2)),
         shaftBottomY: 11.5,

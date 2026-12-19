@@ -17,9 +17,9 @@ export default function Exp11ConcaveLens({ sessionSeed }: Exp11ConcaveLensProps)
       return x - Math.floor(x);
     };
 
-    // Auxiliary convex lens (+14.5 to +17.5 cm) and diverging concave lens (-25.0 to -18.5 cm)
-    const focalConvex = Number((14.5 + pseudo(1) * 3.0).toFixed(2));
-    const focalConcave = Number((18.5 + pseudo(2) * 6.5).toFixed(2));
+    // Auxiliary convex lens (+10.5 to +12.5 cm) and diverging concave lens (-22.0 to -16.0 cm) for 100 cm bench
+    const focalConvex = Number((10.5 + pseudo(1) * 2.0).toFixed(2));
+    const focalConcave = Number((16.0 + pseudo(2) * 6.0).toFixed(2));
     const offsetO = (pseudo(3) - 0.5) * 0.6;
 
     const stands: BenchStand[] = [
@@ -28,7 +28,7 @@ export default function Exp11ConcaveLens({ sessionSeed }: Exp11ConcaveLensProps)
         role: "object",
         kind: "needle",
         label: "O",
-        z: 18,
+        z: 10,
         x: 0,
         tipY: Number((OPTICAL_AXIS_HEIGHT_CM - 0.45 + offsetO * 0.3).toFixed(2)),
         shaftBottomY: 11.5,
@@ -41,7 +41,7 @@ export default function Exp11ConcaveLens({ sessionSeed }: Exp11ConcaveLensProps)
         role: "convex_lens",
         kind: "lens",
         label: "L1",
-        z: 46,
+        z: 28,
         x: 0,
         tipY: OPTICAL_AXIS_HEIGHT_CM,
         shaftBottomY: 11.5,
@@ -55,7 +55,7 @@ export default function Exp11ConcaveLens({ sessionSeed }: Exp11ConcaveLensProps)
         role: "concave_lens",
         kind: "lens",
         label: "L2",
-        z: 66,
+        z: 46,
         x: 0,
         tipY: OPTICAL_AXIS_HEIGHT_CM,
         shaftBottomY: 11.5,
@@ -69,7 +69,7 @@ export default function Exp11ConcaveLens({ sessionSeed }: Exp11ConcaveLensProps)
         role: "image_ref",
         kind: "needle",
         label: "I",
-        z: 88,
+        z: 62,
         x: 0,
         tipY: Number((OPTICAL_AXIS_HEIGHT_CM + 0.55).toFixed(2)),
         shaftBottomY: 11.5,
