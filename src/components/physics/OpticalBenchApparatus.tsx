@@ -27,6 +27,7 @@ interface OpticalBenchApparatusProps {
   onUpdateStand: (id: string, patch: Partial<BenchStand>) => void;
   onMoveStandRail: (id: string, targetZ: number) => void;
   benchLengthCm?: number;
+  windowLightOn?: boolean;
 }
 
 const MIN_TIP_Y = 13.0;
@@ -39,6 +40,7 @@ export default function OpticalBenchApparatus({
   onUpdateStand,
   onMoveStandRail,
   benchLengthCm = BENCH_LENGTH_CM,
+  windowLightOn = false,
 }: OpticalBenchApparatusProps) {
   const uid = useId().replace(/:/g, "");
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -302,12 +304,45 @@ export default function OpticalBenchApparatus({
               <stop offset="65%" stopColor="#a1a1aa" />
               <stop offset="100%" stopColor="#71717a" />
             </linearGradient>
+
+            {/* Soft incoming distant-window light wash from left end */}
+            <linearGradient id={`window-wash-${uid}`} x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#fef3c7" stopOpacity="0.28" />
+              <stop offset="55%" stopColor="#bae6fd" stopOpacity="0.10" />
+              <stop offset="100%" stopColor="#bae6fd" stopOpacity="0" />
+            </linearGradient>
           </defs>
 
           {/* Subtle dotted/dark laboratory bench surface backdrop */}
           <rect x="0" y="0" width={vw} height={vh} fill="#101318" />
           <line x1="0" y1="262" x2={vw} y2="262" stroke="#1f2937" strokeWidth="1.5" />
           <rect x="0" y="262" width={vw} height={vh - 262} fill="#0a0c10" />
+
+          {/* Ambient Distant Window Illumination Entering From Left Side (Never reveals focus plane) */}
+          {windowLightOn && (
+            <g className="pointer-events-none">
+              <rect
+                x="0"
+                y={axisY - 46}
+                width="260"
+                height="92"
+                fill={`url(#window-wash-${uid})`}
+              />
+              {/* Left Lab Window Sill Indicator */}
+              <rect x="0" y={axisY - 48} width="7" height="96" rx="1.5" fill="#fef08a" opacity="0.85" />
+              <text
+                x="14"
+                y="24"
+                fill="#fcd34d"
+                fontSize="9"
+                fontFamily="monospace"
+                fontWeight="700"
+                opacity="0.85"
+              >
+                DISTANT WINDOW LIGHT →
+              </text>
+            </g>
+          )}
 
           {/* Subtle Faint Optical Axis Line Reference Behind Holders (Non-cheating center height visual) */}
           <line
@@ -534,6 +569,47 @@ export default function OpticalBenchApparatus({
                       points={`${sx - 2.2},${tipScreenY + 14} ${sx + 2.2},${tipScreenY + 14} ${sx},${tipScreenY}`}
                       fill={`url(#rod-chrome-${uid})`}
                     />
+                  </g>
+                ) : stand.kind === "screen" ? (
+                  <g>
+                    {/* Vertical chrome post supporting paper screen holder */}
+                    <rect
+                      x={sx - 2.5}
+                      y={tipScreenY + 28}
+                      width="5"
+                      height={Math.max(4, collarTopY - (tipScreenY + 28))}
+                      fill={`url(#rod-chrome-${uid})`}
+                    />
+                    {/* Dark metal clip holding upright paper/notebook screen */}
+                    <rect
+                      x={sx - 6}
+                      y={tipScreenY + 25}
+                      width="12"
+                      height="6"
+                      rx="1"
+                      fill="#18181b"
+                      stroke="#3f3f46"
+                      strokeWidth="0.7"
+                    />
+                    {/* Tilted/perspective edge of white ruled paper / notebook screen */}
+                    <polygon
+                      points={`${sx - 4},${tipScreenY - 32} ${sx + 5},${tipScreenY - 29} ${sx + 5},${tipScreenY + 26} ${sx - 4},${tipScreenY + 24}`}
+                      fill="#f5f2ea"
+                      stroke="#cbd5e1"
+                      strokeWidth="0.9"
+                    />
+                    {/* Faint notebook rulings visible on paper card */}
+                    {[-22, -12, -2, 8, 18].map((dy) => (
+                      <line
+                        key={dy}
+                        x1={sx - 2.5}
+                        y1={tipScreenY + dy}
+                        x2={sx + 3.5}
+                        y2={tipScreenY + dy + 1.5}
+                        stroke="rgba(59, 130, 246, 0.28)"
+                        strokeWidth="0.6"
+                      />
+                    ))}
                   </g>
                 ) : (
                   <g>
