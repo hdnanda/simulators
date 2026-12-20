@@ -2,7 +2,14 @@
 
 import React, { useId, useRef, useState } from "react";
 import { LiquidSightingProjection } from "@/lib/liquidLensEngine";
-import { ArrowLeftRight, Eye, RotateCcw, ZoomIn } from "lucide-react";
+import {
+  ArrowLeftRight,
+  Crosshair,
+  Eye,
+  Move,
+  RotateCcw,
+  ZoomIn,
+} from "lucide-react";
 
 interface LiquidSightingViewProps {
   projection: LiquidSightingProjection;
@@ -19,6 +26,55 @@ interface LiquidSightingViewProps {
 
 const MAX_SHIFT_Z = 3.0;
 const MAX_SHIFT_X = 2.5;
+const MAX_PAN_SLOPE = 0.09;
+
+export interface ViewportCameraFrame {
+  vw: number;
+  vh: number;
+  cx: number;
+  cy: number;
+  pxPerSlope: number;
+  camSlopeX: number;
+  camSlopeY: number;
+}
+
+export function computeSightingViewportFrame(params: {
+  projection: LiquidSightingProjection;
+  eyeShiftZCm: number;
+  zoom: 1 | 2 | 3.5;
+  panSlope: { x: number; y: number };
+  compact?: boolean;
+}): ViewportCameraFrame {
+  const vw = 760;
+  const vh = params.compact ? 270 : 320;
+  const baseSlopeScale = params.compact ? 860 : 980;
+  const pxPerSlope = baseSlopeScale * params.zoom;
+
+  const ap = params.projection.lensApertureScreen;
+  const originSlopeX = ap ? ap.cx : 0;
+  const originSlopeY = ap ? ap.cy : -(params.eyeShiftZCm + 2.5) / 56.0;
+
+  return {
+    vw,
+    vh,
+    cx: vw / 2,
+    cy: vh / 2,
+    pxPerSlope,
+    camSlopeX: originSlopeX - params.panSlope.x,
+    camSlopeY: originSlopeY - params.panSlope.y,
+  };
+}
+
+export function mapSlopeToViewport(
+  sx: number,
+  sy: number,
+  frame: ViewportCameraFrame
+): { x: number; y: number } {
+  return {
+    x: frame.cx + (sx - frame.camSlopeX) * frame.pxPerSlope,
+    y: frame.cy + (sy - frame.camSlopeY) * frame.pxPerSlope,
+  };
+}
 
 export default function LiquidSightingView({
   projection,
@@ -35,26 +91,40 @@ export default function LiquidSightingView({
   const uid = useId().replace(/:/g, "");
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [zoom, setZoom] = useState<1 | 2 | 3.5>(2);
+  const [dragMode, setDragMode] = useState<"eye" | "pan">("eye");
+  const [panSlope, setPanSlope] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+
   const dragRef = useRef<{
+    mode: "eye" | "pan";
     startClientX: number;
     startClientY: number;
     startXCm: number;
     startZCm: number;
+    startPanX: number;
+    startPanY: number;
   } | null>(null);
 
-  const vw = 760;
-  const vh = compact ? 270 : 320;
-  const cx = vw / 2;
-  const cy = vh / 2;
-  const pxPerSlope = 1400 * zoom;
+  const frame = computeSightingViewportFrame({
+    projection,
+    eyeShiftZCm,
+    zoom,
+    panSlope,
+    compact,
+  });
+  const { vw, vh, pxPerSlope } = frame;
 
   const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
+    const activeMode: "eye" | "pan" =
+      e.shiftKey || e.button === 1 ? "pan" : dragMode;
     dragRef.current = {
+      mode: activeMode,
       startClientX: e.clientX,
       startClientY: e.clientY,
       startXCm: eyeShiftXCm,
       startZCm: eyeShiftZCm,
+      startPanX: panSlope.x,
+      startPanY: panSlope.y,
     };
   };
 
@@ -66,13 +136,34 @@ export default function LiquidSightingView({
     const dxPx = e.clientX - dragRef.current.startClientX;
     const dyPx = e.clientY - dragRef.current.startClientY;
 
+    if (dragRef.current.mode === "pan") {
+      const dxSvg = dxPx * (vw / rect.width);
+      const dySvg = dyPx * (vh / rect.height);
+      const nextPanX = Math.max(
+        -MAX_PAN_SLOPE,
+        Math.min(MAX_PAN_SLOPE, dragRef.current.startPanX + dxSvg / pxPerSlope)
+      );
+      const nextPanY = Math.max(
+        -MAX_PAN_SLOPE,
+        Math.min(MAX_PAN_SLOPE, dragRef.current.startPanY + dySvg / pxPerSlope)
+      );
+      setPanSlope({ x: nextPanX, y: nextPanY });
+      return;
+    }
+
     const nextX = Math.max(
       -MAX_SHIFT_X,
-      Math.min(MAX_SHIFT_X, dragRef.current.startXCm + (dxPx / rect.width) * (MAX_SHIFT_X * 2.1))
+      Math.min(
+        MAX_SHIFT_X,
+        dragRef.current.startXCm + (dxPx / rect.width) * (MAX_SHIFT_X * 2.1)
+      )
     );
     const nextZ = Math.max(
       -MAX_SHIFT_Z,
-      Math.min(MAX_SHIFT_Z, dragRef.current.startZCm + (dyPx / rect.height) * (MAX_SHIFT_Z * 2.1))
+      Math.min(
+        MAX_SHIFT_Z,
+        dragRef.current.startZCm + (dyPx / rect.height) * (MAX_SHIFT_Z * 2.1)
+      )
     );
     onEyeShiftXChange(Number(nextX.toFixed(3)));
     onEyeShiftZChange(Number(nextZ.toFixed(3)));
@@ -92,20 +183,23 @@ export default function LiquidSightingView({
   const ap = projection.lensApertureScreen;
   const apScreen = ap
     ? {
-        x: cx + ap.cx * pxPerSlope,
-        y: cy + ap.cy * pxPerSlope,
+        ...mapSlopeToViewport(ap.cx, ap.cy, frame),
         r: Math.max(24, ap.rx * pxPerSlope),
       }
     : null;
+
+  const isPanned = Math.abs(panSlope.x) > 1e-5 || Math.abs(panSlope.y) > 1e-5;
 
   const renderHorizontalNeedle = (
     needle: NonNullable<LiquidSightingProjection["physicalNeedle"]>,
     opts: { isImage: boolean; blur?: number; isVirtual?: boolean }
   ) => {
-    const x1 = cx + needle.shaftEndScreenX * pxPerSlope;
-    const y1 = cy + needle.shaftEndScreenY * pxPerSlope;
-    const x2 = cx + needle.tipScreenX * pxPerSlope;
-    const y2 = cy + needle.tipScreenY * pxPerSlope;
+    const tailPt = mapSlopeToViewport(needle.shaftEndScreenX, needle.shaftEndScreenY, frame);
+    const tipPt = mapSlopeToViewport(needle.tipScreenX, needle.tipScreenY, frame);
+    const x1 = tailPt.x;
+    const y1 = tailPt.y;
+    const x2 = tipPt.x;
+    const y2 = tipPt.y;
 
     const dx = x2 - x1;
     const dy = y2 - y1;
@@ -169,20 +263,51 @@ export default function LiquidSightingView({
   };
 
   return (
-    <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-3 flex flex-col gap-2.5 shadow-xl">
+    <div className="w-full min-w-0 overflow-hidden bg-zinc-900 border border-zinc-800 rounded-xl p-3 flex flex-col gap-2.5 shadow-xl">
       {/* Header Controls */}
-      <div className="flex items-center justify-between flex-wrap gap-2 border-b border-zinc-800 pb-2">
-        <div className="flex items-center gap-2">
-          <Eye className="w-4 h-4 text-amber-400" />
-          <span className="text-xs font-mono font-bold uppercase tracking-wider text-zinc-100">
+      <div className="flex items-center justify-between flex-wrap gap-2 border-b border-zinc-800 pb-2 min-w-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <Eye className="w-4 h-4 text-amber-400 shrink-0" />
+          <span className="text-xs font-mono font-bold uppercase tracking-wider text-zinc-100 truncate">
             Overhead Optical Sighting Viewport
-          </span>
-          <span className="text-[10px] font-mono text-zinc-400 hidden sm:inline">
-            • Drag viewport or shift eye perpendicular to needle to check parallax
           </span>
         </div>
 
         <div className="flex items-center gap-1.5 flex-wrap">
+          {/* Drag Mode: Physical Observer Shift vs Independent Camera Pan */}
+          <div
+            className="flex items-center bg-zinc-950 p-0.5 rounded-lg border border-zinc-800 text-[10px] font-mono"
+            role="group"
+            aria-label="Viewport Drag Mode"
+          >
+            <button
+              type="button"
+              onClick={() => setDragMode("eye")}
+              className={`px-2 py-0.5 rounded flex items-center gap-1 transition ${
+                dragMode === "eye"
+                  ? "bg-amber-500 text-black font-bold"
+                  : "text-zinc-400 hover:text-zinc-200"
+              }`}
+              title="Drag canvas to shift physical eye position (parallax)"
+            >
+              <Eye className="w-3 h-3" />
+              <span>Move Eye</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setDragMode("pan")}
+              className={`px-2 py-0.5 rounded flex items-center gap-1 transition ${
+                dragMode === "pan"
+                  ? "bg-amber-500 text-black font-bold"
+                  : "text-zinc-400 hover:text-zinc-200"
+              }`}
+              title="Drag canvas (or Shift+Drag) to pan camera framing without shifting eye"
+            >
+              <Move className="w-3 h-3" />
+              <span>Pan View</span>
+            </button>
+          </div>
+
           <div className="flex items-center bg-zinc-950 p-0.5 rounded-lg border border-zinc-800 text-[11px] font-mono">
             <ZoomIn className="w-3.5 h-3.5 text-zinc-500 mx-1.5" />
             {([1, 2, 3.5] as const).map((z) => (
@@ -201,11 +326,24 @@ export default function LiquidSightingView({
             ))}
           </div>
 
+          {isPanned && (
+            <button
+              type="button"
+              onClick={() => setPanSlope({ x: 0, y: 0 })}
+              className="px-2 py-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded border border-zinc-700 text-[10px] font-mono flex items-center gap-1 transition"
+              title="Re-center camera framing around lens without changing observer eye position"
+            >
+              <Crosshair className="w-3 h-3 text-amber-400" />
+              <span>Center Frame</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => {
               onEyeShiftZChange(0);
               onEyeShiftXChange(0);
+              setPanSlope({ x: 0, y: 0 });
             }}
             className="px-2 py-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded border border-zinc-700 text-[11px] font-mono flex items-center gap-1 transition"
           >
@@ -216,7 +354,7 @@ export default function LiquidSightingView({
       </div>
 
       {/* Viewport Canvas */}
-      <div className="relative rounded-lg overflow-hidden border border-zinc-700/80 bg-[#14171d]">
+      <div className="relative rounded-lg overflow-hidden border border-zinc-700/80 bg-[#14171d] w-full">
         <svg
           ref={svgRef}
           viewBox={`0 0 ${vw} ${vh}`}
@@ -224,7 +362,9 @@ export default function LiquidSightingView({
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
-          className="w-full h-auto block cursor-move select-none touch-none"
+          className={`w-full h-auto block select-none touch-none ${
+            dragMode === "pan" ? "cursor-grab active:cursor-grabbing" : "cursor-move"
+          }`}
         >
           <defs>
             <radialGradient id={`bench-bg-${uid}`} cx="50%" cy="50%" r="70%">
@@ -355,17 +495,19 @@ export default function LiquidSightingView({
         </svg>
 
         <div className="pointer-events-none absolute top-2 left-2.5 px-2 py-0.5 rounded bg-black/65 border border-zinc-700/80 text-[10px] font-mono text-zinc-300">
-          Overhead Angled Sightline • {zoom}×
+          Overhead Angled Sightline • {zoom}× • {dragMode === "pan" ? "Pan Mode" : "Shift+Drag to Pan"}
         </div>
       </div>
 
-      {/* Side-to-Side Head Shift Controls for Parallax Inspection */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 px-1 items-center">
-        <div className="flex items-center gap-2.5">
-          <span className="text-[10px] font-mono text-zinc-400 uppercase flex items-center gap-1 whitespace-nowrap">
-            <ArrowLeftRight className="w-3.5 h-3.5 text-amber-400" />
-            <span>Eye Shift (⊥ Needle)</span>
-          </span>
+      {/* Side-to-Side Physical Observer Position Controls (Parallax Inspection) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full min-w-0">
+        <div className="min-w-0 flex flex-col gap-1.5 bg-zinc-950/70 border border-zinc-800/80 rounded-lg px-2.5 py-2">
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <span className="text-[10px] font-mono text-zinc-400 uppercase flex items-center gap-1.5 min-w-0">
+              <ArrowLeftRight className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <span className="truncate">Eye Shift (⊥ Needle)</span>
+            </span>
+          </div>
           <input
             type="range"
             min={-MAX_SHIFT_Z}
@@ -374,15 +516,17 @@ export default function LiquidSightingView({
             value={eyeShiftZCm}
             onChange={(e) => onEyeShiftZChange(parseFloat(e.target.value))}
             aria-label="Observer Eye Shift Perpendicular to Needle"
-            className="flex-1 accent-amber-500 cursor-pointer h-1.5 bg-zinc-800 rounded-lg"
+            className="w-full min-w-0 accent-amber-500 cursor-pointer h-1.5 bg-zinc-800 rounded-lg"
           />
         </div>
 
-        <div className="flex items-center gap-2.5">
-          <span className="text-[10px] font-mono text-zinc-400 uppercase flex items-center gap-1 whitespace-nowrap">
-            <ArrowLeftRight className="w-3.5 h-3.5 text-zinc-400" />
-            <span>Eye Shift (∥ Tip Gap)</span>
-          </span>
+        <div className="min-w-0 flex flex-col gap-1.5 bg-zinc-950/70 border border-zinc-800/80 rounded-lg px-2.5 py-2">
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <span className="text-[10px] font-mono text-zinc-400 uppercase flex items-center gap-1.5 min-w-0">
+              <ArrowLeftRight className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+              <span className="truncate">Eye Shift (∥ Tip Gap)</span>
+            </span>
+          </div>
           <input
             type="range"
             min={-MAX_SHIFT_X}
@@ -391,7 +535,7 @@ export default function LiquidSightingView({
             value={eyeShiftXCm}
             onChange={(e) => onEyeShiftXChange(parseFloat(e.target.value))}
             aria-label="Observer Eye Shift Along Needle"
-            className="flex-1 accent-amber-500 cursor-pointer h-1.5 bg-zinc-800 rounded-lg"
+            className="w-full min-w-0 accent-amber-500 cursor-pointer h-1.5 bg-zinc-800 rounded-lg"
           />
         </div>
       </div>
