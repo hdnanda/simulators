@@ -320,9 +320,10 @@ export default function CircuitWorkbench({
   const componentsRef = useRef<PlacedComponent[]>([]);
   componentsRef.current = components;
 
-  // Fullscreen mode & collapsible parts bin
+  // Fullscreen mode, collapsible parts bin & uniform component scale ratio
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [isBinCollapsed, setIsBinCollapsed] = useState<boolean>(false);
+  const [benchScale, setBenchScale] = useState<number>(0.7);
   const [zoomedCompId, setZoomedCompId] = useState<string | null>(null);
   const workbenchContainerRef = useRef<HTMLDivElement | null>(null);
 
@@ -478,7 +479,7 @@ export default function CircuitWorkbench({
     setComponents((prev) => [...prev, newComp]);
   };
 
-  // Dragging components on canvas
+  // Dragging components on canvas (mapped into logical unscaled stage coordinates)
   const handleCompMouseDown = (comp: PlacedComponent, e: React.MouseEvent) => {
     if ((e.target as HTMLElement).closest(".no-comp-drag")) return;
     e.stopPropagation();
@@ -486,8 +487,8 @@ export default function CircuitWorkbench({
     if (canvasRef.current) {
       const rect = canvasRef.current.getBoundingClientRect();
       setDragOffset({
-        x: e.clientX - rect.left - comp.x,
-        y: e.clientY - rect.top - comp.y,
+        x: (e.clientX - rect.left) / benchScale - comp.x,
+        y: (e.clientY - rect.top) / benchScale - comp.y,
       });
     }
   };
@@ -495,8 +496,8 @@ export default function CircuitWorkbench({
   const handleCanvasMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!canvasRef.current) return;
     const rect = canvasRef.current.getBoundingClientRect();
-    const curX = e.clientX - rect.left;
-    const curY = e.clientY - rect.top;
+    const curX = (e.clientX - rect.left) / benchScale;
+    const curY = (e.clientY - rect.top) / benchScale;
 
     // Only update mousePos if actively pulling a new wire (eliminates constant re-renders)
     if (wiringStart) {
@@ -511,8 +512,8 @@ export default function CircuitWorkbench({
             c.id === draggingCompId
               ? {
                   ...c,
-                  x: Math.max(10, Math.min(rect.width - 150, curX - dragOffset.x)),
-                  y: Math.max(10, Math.min(rect.height - 100, curY - dragOffset.y)),
+                  x: Math.max(10, Math.min(rect.width / benchScale - 150, curX - dragOffset.x)),
+                  y: Math.max(10, Math.min(rect.height / benchScale - 100, curY - dragOffset.y)),
                 }
               : c
           )
@@ -972,6 +973,30 @@ export default function CircuitWorkbench({
             </button>
           )}
 
+          <div className="flex items-center gap-1 bg-zinc-950 px-1.5 py-1 rounded border border-zinc-800 text-[10px] font-mono text-zinc-400">
+            <span className="px-1">Scale:</span>
+            {[
+              { label: "60%", val: 0.6 },
+              { label: "70%", val: 0.7 },
+              { label: "85%", val: 0.85 },
+              { label: "100%", val: 1.0 },
+            ].map((opt) => (
+              <button
+                key={opt.label}
+                type="button"
+                onClick={() => setBenchScale(opt.val)}
+                className={`px-1.5 py-0.5 rounded transition ${
+                  benchScale === opt.val
+                    ? "bg-amber-500 text-black font-bold"
+                    : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
+                }`}
+                title="Uniform component scale ratio (preserved in Fullscreen)"
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
           <button
             type="button"
             onClick={() => {
@@ -1089,7 +1114,7 @@ export default function CircuitWorkbench({
           onMouseUp={handleCanvasMouseUp}
           onClick={handleCanvasClick}
           className={`flex-1 ${
-            isFullscreen ? "h-full min-h-0" : "min-h-[580px]"
+            isFullscreen ? "h-full min-h-0" : "h-[600px]"
           } bg-[#0c0d10] border-2 border-zinc-800 rounded-xl relative overflow-hidden select-none shadow-inner`}
           style={{
             backgroundImage:
@@ -1098,42 +1123,52 @@ export default function CircuitWorkbench({
             backgroundPosition: "0 0, 12px 12px",
           }}
         >
-          {/* Canvas SVG overlay for connecting wires & rubberband */}
-          <svg className="absolute inset-0 w-full h-full pointer-events-auto">
-            {/* Render all established wires */}
-            {wires.map(renderWirePath)}
-
-            {/* In-progress rubberband wire */}
-            {wiringStart && (
-              <line
-                x1={(() => {
-                  const comp = components.find((c) => c.id === wiringStart.componentId);
-                  return comp ? getTerminalAbsolutePos(comp, wiringStart.terminalId).x : 0;
-                })()}
-                y1={(() => {
-                  const comp = components.find((c) => c.id === wiringStart.componentId);
-                  return comp ? getTerminalAbsolutePos(comp, wiringStart.terminalId).y : 0;
-                })()}
-                x2={mousePos.x}
-                y2={mousePos.y}
-                stroke="#38bdf8"
-                strokeWidth="2.5"
-                strokeDasharray="4 4"
-                className="animate-pulse"
-              />
-            )}
-          </svg>
-
           {/* Empty workbench guidance */}
           {components.length === 0 && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center text-zinc-600 font-mono text-xs pointer-events-none p-6 text-center">
+            <div className="absolute inset-0 flex flex-col items-center justify-center text-zinc-600 font-mono text-xs pointer-events-none p-6 text-center z-0">
               <span className="text-sm font-bold text-zinc-500 mb-1">Workbench is Empty</span>
               <span>Click items in the Parts Bin on the left to place components onto your lab table.</span>
               <span className="text-[11px] text-zinc-600 mt-1">Wire terminals together to form a conducting circuit.</span>
             </div>
           )}
 
-          {/* Render Placed Components */}
+          {/* Uniformly Scaled Stage Wrapper (Maintains consistent compact component ratio in normal & fullscreen modes) */}
+          <div
+            style={{
+              width: `${100 / benchScale}%`,
+              height: `${100 / benchScale}%`,
+              transform: `scale(${benchScale})`,
+              transformOrigin: "top left",
+            }}
+            className="relative"
+          >
+            {/* Canvas SVG overlay for connecting wires & rubberband */}
+            <svg className="absolute inset-0 w-full h-full pointer-events-auto">
+              {/* Render all established wires */}
+              {wires.map(renderWirePath)}
+
+              {/* In-progress rubberband wire */}
+              {wiringStart && (
+                <line
+                  x1={(() => {
+                    const comp = components.find((c) => c.id === wiringStart.componentId);
+                    return comp ? getTerminalAbsolutePos(comp, wiringStart.terminalId).x : 0;
+                  })()}
+                  y1={(() => {
+                    const comp = components.find((c) => c.id === wiringStart.componentId);
+                    return comp ? getTerminalAbsolutePos(comp, wiringStart.terminalId).y : 0;
+                  })()}
+                  x2={mousePos.x}
+                  y2={mousePos.y}
+                  stroke="#38bdf8"
+                  strokeWidth="2.5"
+                  strokeDasharray="4 4"
+                  className="animate-pulse"
+                />
+              )}
+            </svg>
+
+            {/* Render Placed Components */}
           {components.map((comp) => {
             const offsets = getTerminalOffsets(comp.type);
             const isZoomedComp = zoomedCompId === comp.id;
@@ -1737,6 +1772,7 @@ export default function CircuitWorkbench({
               </div>
             );
           })}
+          </div>
         </div>
       </div>
     </div>
