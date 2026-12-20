@@ -13,6 +13,8 @@ import {
   Spline,
   Pencil,
   Grid,
+  Minus,
+  Type,
 } from "lucide-react";
 
 export interface TableData {
@@ -47,6 +49,14 @@ interface PlotLine {
   y1: number;
   x2: number;
   y2: number;
+  dashed?: boolean;
+}
+
+interface PlotAnnotation {
+  id: string;
+  x: number;
+  y: number;
+  text: string;
 }
 
 interface PlotCurvePath {
@@ -104,12 +114,15 @@ export default function ManualGraphCanvas({
   defaultOrigin = { x: 80, y: 560 },
 }: ManualGraphCanvasProps = {}) {
   const gridUid = useId().replace(/:/g, "");
-  const [tool, setTool] = useState<"point" | "line" | "curve" | "freehand" | "eraser" | "origin">("point");
+  const [tool, setTool] = useState<"point" | "line" | "dashed" | "curve" | "freehand" | "text" | "eraser" | "origin">("point");
   const [axisMode, setAxisMode] = useState<"q1" | "quadrants">(defaultAxisMode);
   const [points, setPoints] = useState<PlotPoint[]>([]);
   const [lines, setLines] = useState<PlotLine[]>([]);
   const [paths, setPaths] = useState<PlotCurvePath[]>([]);
-  const [history, setHistory] = useState<("point" | "line" | "path")[]>([]);
+  const [annotations, setAnnotations] = useState<PlotAnnotation[]>([]);
+  const [pendingNotePos, setPendingNotePos] = useState<{ x: number; y: number } | null>(null);
+  const [pendingNoteText, setPendingNoteText] = useState<string>("");
+  const [history, setHistory] = useState<("point" | "line" | "path" | "note")[]>([]);
 
   // In-progress freehand stroke & manual spline control points
   const [activeFreehand, setActiveFreehand] = useState<{ x: number; y: number }[] | null>(null);
@@ -341,7 +354,7 @@ export default function ManualGraphCanvas({
       };
       setPoints((prev) => [...prev, newPt]);
       setHistory((prev) => [...prev, "point"]);
-    } else if (tool === "line") {
+    } else if (tool === "line" || tool === "dashed") {
       if (!lineStart) {
         setLineStart(coords);
       } else {
@@ -351,6 +364,7 @@ export default function ManualGraphCanvas({
           y1: lineStart.y,
           x2: coords.x,
           y2: coords.y,
+          dashed: tool === "dashed",
         };
         setLines((prev) => [...prev, newLine]);
         setHistory((prev) => [...prev, "line"]);
@@ -358,6 +372,9 @@ export default function ManualGraphCanvas({
       }
     } else if (tool === "curve") {
       setSplinePoints((prev) => [...prev, coords]);
+    } else if (tool === "text") {
+      setPendingNotePos(coords);
+      setPendingNoteText("");
     }
   };
 
@@ -412,6 +429,31 @@ export default function ManualGraphCanvas({
     }
   };
 
+  const handleEraseAnnotation = (id: string, e: React.MouseEvent) => {
+    if (tool === "eraser") {
+      e.stopPropagation();
+      setAnnotations((prev) => prev.filter((a) => a.id !== id));
+    }
+  };
+
+  const handleCommitNote = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (pendingNotePos && pendingNoteText.trim()) {
+      setAnnotations((prev) => [
+        ...prev,
+        {
+          id: `note_${Date.now()}_${Math.random()}`,
+          x: pendingNotePos.x,
+          y: pendingNotePos.y,
+          text: pendingNoteText.trim(),
+        },
+      ]);
+      setHistory((prev) => [...prev, "note"]);
+    }
+    setPendingNotePos(null);
+    setPendingNoteText("");
+  };
+
   const handleUndo = () => {
     if (splinePoints.length > 0) {
       setSplinePoints((prev) => prev.slice(0, -1));
@@ -427,6 +469,8 @@ export default function ManualGraphCanvas({
       setLines((prev) => prev.slice(0, -1));
     } else if (lastType === "path") {
       setPaths((prev) => prev.slice(0, -1));
+    } else if (lastType === "note") {
+      setAnnotations((prev) => prev.slice(0, -1));
     }
     setLineStart(null);
   };
@@ -435,8 +479,10 @@ export default function ManualGraphCanvas({
     setPoints([]);
     setLines([]);
     setPaths([]);
+    setAnnotations([]);
     setSplinePoints([]);
     setActiveFreehand(null);
+    setPendingNotePos(null);
     setHistory([]);
     setLineStart(null);
   };
@@ -527,6 +573,42 @@ export default function ManualGraphCanvas({
           <button
             type="button"
             onClick={() => {
+              setTool("dashed");
+              setLineStart(null);
+              setSplinePoints([]);
+            }}
+            className={`px-2.5 py-1 text-xs font-mono rounded transition flex items-center gap-1 border ${
+              tool === "dashed"
+                ? "bg-cyan-600 border-cyan-500 text-white font-bold"
+                : "bg-zinc-800 border-zinc-700 text-zinc-300 hover:bg-zinc-700"
+            }`}
+            title="Draw dashed construction lines"
+          >
+            <Minus className="w-3.5 h-3.5" />
+            <span>Dashed</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setTool("text");
+              setLineStart(null);
+              setSplinePoints([]);
+            }}
+            className={`px-2.5 py-1 text-xs font-mono rounded transition flex items-center gap-1 border ${
+              tool === "text"
+                ? "bg-teal-600 border-teal-500 text-white font-bold"
+                : "bg-zinc-800 border-zinc-700 text-zinc-300 hover:bg-zinc-700"
+            }`}
+            title="Add text annotation on graph paper"
+          >
+            <Type className="w-3.5 h-3.5" />
+            <span>Text</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
               setTool("curve");
               setLineStart(null);
             }}
@@ -599,7 +681,7 @@ export default function ManualGraphCanvas({
           <button
             type="button"
             onClick={handleClearAll}
-            disabled={points.length === 0 && lines.length === 0 && paths.length === 0}
+            disabled={points.length === 0 && lines.length === 0 && paths.length === 0 && annotations.length === 0}
             className="p-1.5 rounded bg-zinc-800 hover:bg-rose-950 text-zinc-400 hover:text-rose-300 disabled:opacity-30 transition"
             title="Clear all"
           >
@@ -831,7 +913,7 @@ export default function ManualGraphCanvas({
       </div>
 
       {/* Real Millimeter-Ruled Graph Canvas (SVG Grid) */}
-      <div className="bg-[#f2faf3] rounded border-2 border-[#15803d] overflow-x-auto shadow-inner select-none flex justify-center p-2">
+      <div className="relative bg-[#f2faf3] rounded border-2 border-[#15803d] overflow-x-auto shadow-inner select-none flex justify-center p-2">
         <svg
           ref={svgRef}
           width={canvasWidth}
@@ -1029,10 +1111,28 @@ export default function ManualGraphCanvas({
                 y2={ln.y2}
                 stroke="#0f172a"
                 strokeWidth="2"
+                strokeDasharray={ln.dashed ? "6 4" : undefined}
                 strokeLinecap="round"
                 className="cursor-pointer"
               />
             </g>
+          ))}
+
+          {/* Text Annotations on Graph Paper */}
+          {annotations.map((ann) => (
+            <text
+              key={ann.id}
+              x={ann.x}
+              y={ann.y}
+              fill="#0f172a"
+              fontSize="12"
+              fontFamily="monospace"
+              fontWeight="bold"
+              onClick={(e) => handleEraseAnnotation(ann.id, e)}
+              className={tool === "eraser" ? "cursor-pointer hover:fill-rose-600" : undefined}
+            >
+              {ann.text}
+            </text>
           ))}
 
           {/* Line in progress indicator */}
@@ -1067,6 +1167,29 @@ export default function ManualGraphCanvas({
             );
           })}
         </svg>
+
+        {pendingNotePos && (
+          <form
+            onSubmit={handleCommitNote}
+            style={{ left: `${Math.min(540, Math.max(12, pendingNotePos.x))}px`, top: `${Math.max(16, pendingNotePos.y)}px` }}
+            className="absolute z-20 flex items-center gap-1 bg-zinc-900 border border-amber-500 rounded px-1.5 py-1 shadow-xl"
+          >
+            <input
+              autoFocus
+              type="text"
+              value={pendingNoteText}
+              onChange={(e) => setPendingNoteText(e.target.value)}
+              placeholder="Annotation..."
+              className="w-28 bg-zinc-950 text-white text-xs font-mono px-1.5 py-0.5 rounded border border-zinc-700 focus:outline-none"
+            />
+            <button type="submit" className="px-2 py-0.5 bg-amber-500 text-black text-[10px] font-mono font-bold rounded">
+              Add
+            </button>
+            <button type="button" onClick={() => setPendingNotePos(null)} className="px-1.5 py-0.5 bg-zinc-800 text-zinc-300 text-[10px] font-mono rounded">
+              ×
+            </button>
+          </form>
+        )}
       </div>
 
       <div className="flex items-center justify-between text-[11px] font-mono text-zinc-500">
@@ -1075,15 +1198,17 @@ export default function ManualGraphCanvas({
             ? "Click on the graph paper to place the (0,0) axis origin"
             : tool === "point"
             ? "Click anywhere on the grid to drop a plotted point (×)"
-            : tool === "line"
+            : tool === "line" || tool === "dashed"
             ? lineStart
-              ? "Click second endpoint to complete ruler line"
-              : "Click first endpoint to start ruler line"
+              ? "Click second endpoint to complete line"
+              : "Click first endpoint to start line"
+            : tool === "text"
+            ? "Click on the graph grid to place a text annotation"
             : tool === "curve"
             ? "Click along your points to trace a smooth manual curve (double-click or press Finish Curve)"
             : tool === "freehand"
             ? "Click and drag across the graph sheet to draw a freehand pencil curve"
-            : "Click on any point, line, or curve to erase it"}
+            : "Click on any point, line, curve, or text note to erase it"}
         </span>
         <span>Points: {points.length} • Lines: {lines.length} • Curves: {paths.length}</span>
       </div>

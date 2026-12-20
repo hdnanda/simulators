@@ -12,6 +12,7 @@ import Exp8ConcaveMirror from "./Exp8ConcaveMirror";
 import Exp9ConvexLens from "./Exp9ConvexLens";
 import Exp10ConvexMirror from "./Exp10ConvexMirror";
 import Exp11ConcaveLens from "./Exp11ConcaveLens";
+import Exp12PrismDeviation from "./Exp12PrismDeviation";
 import {
   Activity,
   Zap,
@@ -25,6 +26,7 @@ import {
   Focus,
   CircleDot,
   ScanSearch,
+  Triangle,
 } from "lucide-react";
 
 interface ExperimentTab {
@@ -128,6 +130,15 @@ const EXPERIMENTS: ExperimentTab[] = [
     practicalLabel: "Optics 4",
     section: "OPTICS",
   },
+  {
+    id: "exp12_prism_deviation",
+    title: "12. Prism — Angle of Minimum Deviation",
+    shortTitle: "Prism (Minimum Deviation)",
+    icon: Triangle,
+    tag: "Pin Sighting",
+    practicalLabel: "Optics 5",
+    section: "OPTICS",
+  },
 ];
 
 export default function PhysicsLabApp() {
@@ -145,6 +156,7 @@ export default function PhysicsLabApp() {
     exp9_convex_lens: 909,
     exp10_convex_mirror: 1010,
     exp11_concave_lens: 1111,
+    exp12_prism_deviation: 1212,
   });
 
   const handleResetActiveApparatus = () => {
@@ -366,6 +378,10 @@ export default function PhysicsLabApp() {
 
         {activeExperiment === "exp11_concave_lens" && (
           <Exp11ConcaveLens sessionSeed={sessionSeeds.exp11_concave_lens} />
+        )}
+
+        {activeExperiment === "exp12_prism_deviation" && (
+          <Exp12PrismDeviation sessionSeed={sessionSeeds.exp12_prism_deviation} />
         )}
       </main>
     </div>
