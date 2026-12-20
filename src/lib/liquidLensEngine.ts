@@ -135,19 +135,17 @@ export function createSeededLiquidSpecimen(sessionSeed: number): LiquidLensSpeci
     return x - Math.floor(x);
   };
 
-  const nGlass = Number((1.495 + pseudo(1) * 0.035).toFixed(3)); // 1.495 - 1.530
-  const R = Number((12.0 + pseudo(2) * 4.5).toFixed(2)); // 12.0 - 16.5 cm
+  // Symmetric biconvex crown-glass lens with fixed n_glass = 1.50 so |R| === dry f
+  const nGlass = 1.5;
+  const R = Number((12.0 + pseudo(2) * 4.5).toFixed(2)); // 12.0 - 16.5 cm (equals dry f)
   const nLiquid = Number((1.33 + pseudo(3) * 0.07).toFixed(4)); // 1.33 - 1.40
-  const l = Number((2.75 + pseudo(4) * 0.55).toFixed(2)); // 2.75 - 3.30 cm
-  const zeroErr =
-    pseudo(5) > 0.45 ? Number(((pseudo(6) > 0.5 ? 1 : -1) * (0.01 + Math.floor(pseudo(7) * 3) * 0.01)).toFixed(2)) : 0;
 
   return buildLiquidLensSpecimen({
     nGlass,
     radiusCurvatureCm: R,
     nLiquid,
-    spherometerLegSpacingCm: l,
-    spherometerZeroErrorMm: zeroErr,
+    spherometerLegSpacingCm: 3.0,
+    spherometerZeroErrorMm: 0,
   });
 }
 

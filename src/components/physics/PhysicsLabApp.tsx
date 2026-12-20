@@ -146,7 +146,7 @@ const EXPERIMENTS: ExperimentTab[] = [
     title: "13. Liquid Refractive Index (Convex Lens)",
     shortTitle: "Liquid Refractive Index (Convex Lens)",
     icon: Droplets,
-    tag: "Lens + Mirror + Spherometer",
+    tag: "Lens + Mirror + Parallax",
     practicalLabel: "Optics 6",
     section: "OPTICS",
   },

@@ -10,7 +10,6 @@ import {
 } from "@/lib/liquidLensEngine";
 import LiquidOpticalApparatus from "./LiquidOpticalApparatus";
 import LiquidSightingView from "./LiquidSightingView";
-import SpherometerWorkbench from "./SpherometerWorkbench";
 import LabNotebookTable from "./LabNotebookTable";
 
 interface Exp13LiquidRefractiveIndexProps {
@@ -114,7 +113,7 @@ export default function Exp13LiquidRefractiveIndex({
             Experiment 13: Liquid Refractive Index (Convex Lens &amp; Plane Mirror)
           </h2>
           <p className="text-xs text-zinc-400 mt-0.5">
-            Determine the refractive index of the given transparent liquid using a convex lens on a plane mirror, half-metre scale, optical needle parallax, and a spherometer.
+            Determine the refractive index of the given transparent liquid using a convex lens on a plane mirror, half-metre scale, and horizontal optical needle parallax.
           </p>
         </div>
         <button
@@ -127,7 +126,7 @@ export default function Exp13LiquidRefractiveIndex({
         </button>
       </div>
 
-      {/* 2. Integrated Vertical Optical Apparatus + Overhead Sighting + Spherometer Workspace */}
+      {/* 2. Integrated Vertical Optical Apparatus + Overhead Sighting Workspace */}
       <div
         ref={fullscreenRef}
         className={`flex flex-col gap-4 ${
@@ -165,7 +164,7 @@ export default function Exp13LiquidRefractiveIndex({
           </button>
         </div>
 
-        {/* Two-column Workbench Grid on Desktop: Left = Vertical Apparatus, Right = Sighting + Spherometer */}
+        {/* Two-column Workbench Grid on Desktop: Left = Vertical Apparatus, Right = Sighting Viewport */}
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
           <div className="xl:col-span-7">
             <LiquidOpticalApparatus
@@ -175,7 +174,7 @@ export default function Exp13LiquidRefractiveIndex({
             />
           </div>
 
-          <div className="xl:col-span-5 flex flex-col gap-4">
+          <div className="xl:col-span-5">
             <LiquidSightingView
               projection={projection}
               mirrorMounted={apparatus.mirrorMounted}
@@ -188,58 +187,23 @@ export default function Exp13LiquidRefractiveIndex({
               onEyeShiftXChange={setEyeShiftXCm}
               compact={isFullscreen}
             />
-
-            <SpherometerWorkbench
-              specimen={specimen}
-              sessionSeed={sessionSeed}
-            />
           </div>
         </div>
       </div>
 
-      {/* 3. Editable Observation Tables (No Graph Paper Required) */}
-      <div className="space-y-4">
-        <LabNotebookTable
-          key={`exp13-optical-table-${sessionSeed}`}
-          tableName="Table A: Focal Length Observations (Dry Lens f & Lens + Liquid Combination F)"
-          initialColumns={[
-            "S. No.",
-            "Condition (Dry / With Liquid)",
-            "Needle to Upper Lens Surface y1 (cm)",
-            "Needle to Mirror / Lower Lens y2 (cm)",
-            "Mean Distance (cm)",
-          ]}
-          initialRows={6}
-        />
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <div className="lg:col-span-8">
-            <LabNotebookTable
-              key={`exp13-sphero-table-${sessionSeed}`}
-              tableName="Table B: Spherometer Sagitta Readings (Least Count = 0.01 mm)"
-              initialColumns={[
-                "S. No.",
-                "Surface (Plane Glass Slab / Convex Lens)",
-                "Pitch Scale Reading (mm)",
-                "Circular Scale Reading (div)",
-                "Total Observed Reading (mm)",
-              ]}
-              initialRows={4}
-            />
-          </div>
-          <div className="lg:col-span-4">
-            <LabNotebookTable
-              key={`exp13-leg-table-${sessionSeed}`}
-              tableName="Spherometer Leg Spacing (l)"
-              initialColumns={[
-                "Side",
-                "Distance Measured (cm)",
-              ]}
-              initialRows={3}
-            />
-          </div>
-        </div>
-      </div>
+      {/* 3. Editable Observation Table for Dry & Wet Focal Length Measurements */}
+      <LabNotebookTable
+        key={`exp13-optical-table-${sessionSeed}`}
+        tableName="Focal Length Observations (Dry Lens f & Lens + Liquid Combination F)"
+        initialColumns={[
+          "S. No.",
+          "Condition (Dry / With Liquid)",
+          "Needle to Upper Lens Surface y1 (cm)",
+          "Needle to Mirror / Lower Lens y2 (cm)",
+          "Mean Distance (cm)",
+        ]}
+        initialRows={6}
+      />
     </div>
   );
 }
