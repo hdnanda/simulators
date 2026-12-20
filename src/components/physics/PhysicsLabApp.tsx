@@ -13,6 +13,7 @@ import Exp9ConvexLens from "./Exp9ConvexLens";
 import Exp10ConvexMirror from "./Exp10ConvexMirror";
 import Exp11ConcaveLens from "./Exp11ConcaveLens";
 import Exp12PrismDeviation from "./Exp12PrismDeviation";
+import Exp13LiquidRefractiveIndex from "./Exp13LiquidRefractiveIndex";
 import {
   Activity,
   Zap,
@@ -25,6 +26,7 @@ import {
   Eye,
   Focus,
   CircleDot,
+  Droplets,
   ScanSearch,
   Triangle,
 } from "lucide-react";
@@ -139,6 +141,15 @@ const EXPERIMENTS: ExperimentTab[] = [
     practicalLabel: "Optics 5",
     section: "OPTICS",
   },
+  {
+    id: "exp13_liquid_refractive_index",
+    title: "13. Liquid Refractive Index (Convex Lens)",
+    shortTitle: "Liquid Refractive Index (Convex Lens)",
+    icon: Droplets,
+    tag: "Lens + Mirror + Spherometer",
+    practicalLabel: "Optics 6",
+    section: "OPTICS",
+  },
 ];
 
 export default function PhysicsLabApp() {
@@ -157,6 +168,7 @@ export default function PhysicsLabApp() {
     exp10_convex_mirror: 1010,
     exp11_concave_lens: 1111,
     exp12_prism_deviation: 1212,
+    exp13_liquid_refractive_index: 1313,
   });
 
   const handleResetActiveApparatus = () => {
@@ -382,6 +394,10 @@ export default function PhysicsLabApp() {
 
         {activeExperiment === "exp12_prism_deviation" && (
           <Exp12PrismDeviation sessionSeed={sessionSeeds.exp12_prism_deviation} />
+        )}
+
+        {activeExperiment === "exp13_liquid_refractive_index" && (
+          <Exp13LiquidRefractiveIndex sessionSeed={sessionSeeds.exp13_liquid_refractive_index} />
         )}
       </main>
     </div>

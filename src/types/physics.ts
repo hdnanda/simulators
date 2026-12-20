@@ -9,7 +9,8 @@ export type ExperimentId =
   | "exp9_convex_lens"
   | "exp10_convex_mirror"
   | "exp11_concave_lens"
-  | "exp12_prism_deviation";
+  | "exp12_prism_deviation"
+  | "exp13_liquid_refractive_index";
 
 export interface MaterialOption {
   id: string;
