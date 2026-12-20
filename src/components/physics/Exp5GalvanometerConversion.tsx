@@ -159,6 +159,18 @@ export default function Exp5GalvanometerConversion({ sessionSeed }: Exp5Props) {
         defaultState: { voltage: 1.5 },
       },
       {
+        type: "battery",
+        name: "Variable DC Supply (0–3.0 V)",
+        defaultState: {
+          isVariable: true,
+          voltage: 0,
+          minVoltage: 0,
+          maxVoltage: 3.0,
+          voltageStep: 0.05,
+        },
+        isExtra: true,
+      },
+      {
         type: "rheostat",
         name: "Rheostat (500 Ω)",
         defaultState: { rheostatPosition: 40, rheostatMaxR: 500 },
