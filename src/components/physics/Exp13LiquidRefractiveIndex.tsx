@@ -194,7 +194,7 @@ export default function Exp13LiquidRefractiveIndex({
       {/* 3. Editable Observation Table for Dry & Wet Focal Length Measurements */}
       <LabNotebookTable
         key={`exp13-optical-table-${sessionSeed}`}
-        tableName="Focal Length Observations (Dry Lens f & Lens + Liquid Combination F)"
+        tableName="Focal Length Observations (Dry Lens f₁ & Lens + Liquid Combination F)"
         initialColumns={[
           "S. No.",
           "Condition (Dry / With Liquid)",

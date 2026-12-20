@@ -137,7 +137,7 @@ export function createSeededLiquidSpecimen(sessionSeed: number): LiquidLensSpeci
 
   // Symmetric biconvex crown-glass lens with fixed n_glass = 1.50 so |R| === dry f
   const nGlass = 1.5;
-  const R = Number((12.0 + pseudo(2) * 4.5).toFixed(2)); // 12.0 - 16.5 cm (equals dry f)
+  const R = Number((12.0 + pseudo(2) * 4.5).toFixed(1)); // 12.0 - 16.5 cm (matches R = XX.X cm)
   const nLiquid = Number((1.33 + pseudo(3) * 0.07).toFixed(4)); // 1.33 - 1.40
 
   return buildLiquidLensSpecimen({

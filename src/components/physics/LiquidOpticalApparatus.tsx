@@ -218,6 +218,10 @@ export default function LiquidOpticalApparatus({
             {state.lensMounted ? "Convex Lens ✓" : "Place Convex Lens"}
           </button>
 
+          <span className="px-2 py-1 rounded text-[10px] font-mono text-zinc-300 bg-zinc-950 border border-zinc-800">
+            Radius of curvature: R = {specimen.radiusCurvatureCm.toFixed(1)} cm
+          </span>
+
           <button
             type="button"
             onClick={() => onUpdateState({ standMounted: !state.standMounted })}
@@ -423,6 +427,29 @@ export default function LiquidOpticalApparatus({
                     strokeWidth="1.2"
                     strokeLinecap="round"
                   />
+                  {/* Small neutral lens specification plate on bench beside lens */}
+                  <g transform={`translate(${lensAxisX}, ${mirrorTopSvgY + 26})`}>
+                    <rect
+                      x="-96"
+                      y="-9"
+                      width="192"
+                      height="18"
+                      rx="3"
+                      fill="#0f1218"
+                      stroke="#3f3f46"
+                      strokeWidth="0.9"
+                    />
+                    <text
+                      x="0"
+                      y="3.5"
+                      textAnchor="middle"
+                      fontSize="9.2"
+                      fontFamily="monospace"
+                      fill="#d4d4d8"
+                    >
+                      Radius of curvature: R = {specimen.radiusCurvatureCm.toFixed(1)} cm
+                    </text>
+                  </g>
                 </g>
               );
             })()}
