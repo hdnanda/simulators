@@ -820,8 +820,8 @@ export default function LiquidOpticalApparatus({
       </div>
 
       {/* 3. FINE NEEDLE & CLAMP MECHANICAL ADJUSTMENT STRIP (Zero numeric distances!) */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-2 bg-zinc-950 border border-zinc-800 rounded-lg p-2 items-center text-[11px] font-mono">
-        <div className="flex items-center justify-between gap-1 bg-zinc-900 border border-zinc-800 rounded px-2 py-1">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-zinc-950 border border-zinc-800 rounded-lg p-2 items-center text-[11px] font-mono min-w-0">
+        <div className="flex items-center justify-between gap-1 bg-zinc-900 border border-zinc-800 rounded px-2 py-1 min-w-0">
           <span className="text-zinc-400 flex items-center gap-1">
             <ArrowUpDown className="w-3.5 h-3.5 text-amber-400" />
             <span>Vertical Screw:</span>
@@ -875,7 +875,7 @@ export default function LiquidOpticalApparatus({
         </div>
 
         {/* Horizontal Tip Position inside Clamp (X) */}
-        <div className="flex items-center gap-1.5 bg-zinc-900 border border-zinc-800 rounded px-2 py-1">
+        <div className="flex items-center gap-1.5 bg-zinc-900 border border-zinc-800 rounded px-2 py-1 min-w-0">
           <ArrowLeftRight className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />
           <span className="text-zinc-400 whitespace-nowrap">Needle X:</span>
           <input
@@ -887,12 +887,12 @@ export default function LiquidOpticalApparatus({
             value={state.needleTipXCm}
             onChange={(e) => onUpdateState({ needleTipXCm: parseFloat(e.target.value) })}
             aria-label="Needle Horizontal Alignment X"
-            className="w-full accent-amber-500 h-1.5 cursor-pointer disabled:opacity-40"
+            className="w-full min-w-0 accent-amber-500 h-1.5 cursor-pointer disabled:opacity-40"
           />
         </div>
 
         {/* Transverse Needle Offset (Z) */}
-        <div className="flex items-center gap-1.5 bg-zinc-900 border border-zinc-800 rounded px-2 py-1">
+        <div className="flex items-center gap-1.5 bg-zinc-900 border border-zinc-800 rounded px-2 py-1 min-w-0">
           <ArrowLeftRight className="w-3.5 h-3.5 text-zinc-400 flex-shrink-0" />
           <span className="text-zinc-400 whitespace-nowrap">Needle Z:</span>
           <input
@@ -904,7 +904,7 @@ export default function LiquidOpticalApparatus({
             value={state.needleTipZCm}
             onChange={(e) => onUpdateState({ needleTipZCm: parseFloat(e.target.value) })}
             aria-label="Needle Transverse Alignment Z"
-            className="w-full accent-amber-500 h-1.5 cursor-pointer disabled:opacity-40"
+            className="w-full min-w-0 accent-amber-500 h-1.5 cursor-pointer disabled:opacity-40"
           />
         </div>
 
