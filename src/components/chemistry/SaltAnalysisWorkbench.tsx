@@ -16,6 +16,15 @@ import {
 import ChemicalTestTube from "./ChemicalTestTube";
 import FlameTestView from "./FlameTestView";
 import ChemistryNotebookTable from "./ChemistryNotebookTable";
+import EquationCheckCard from "./EquationCheckCard";
+import {
+  EquationQuestionItem,
+  SaltReactionContext,
+  SaltReactionEvent,
+  SaltReactionId,
+  buildSaltEquationQuestion,
+  getCompleteVivaQuestionsForSalt,
+} from "./saltEquationBank";
 import {
   FlaskConical,
   Flame,
@@ -118,12 +127,65 @@ export default function SaltAnalysisWorkbench({
   });
   const [hasRevealedAnswer, setHasRevealedAnswer] = useState<boolean>(false);
 
-  // Reset deduction state when session seed changes
+  // Observed Chemical Reaction Events for Mode A (Equation Practice)
+  const [observedEvents, setObservedEvents] = useState<SaltReactionEvent[]>([]);
+
+  // Reset deduction and equation practice state when session seed changes
   useEffect(() => {
     setDeductionInput("");
     setDeductionResult({ status: "empty", message: "" });
     setHasRevealedAnswer(false);
+    setObservedEvents([]);
   }, [sessionSeed]);
+
+  const recordTriggeredReactions = (
+    tubeId: number,
+    reactions?: { reactionId: SaltReactionId; context?: SaltReactionContext }[]
+  ) => {
+    if (!reactions || reactions.length === 0) return;
+    setObservedEvents((prev) => {
+      const next = [...prev];
+      for (const item of reactions) {
+        const q = buildSaltEquationQuestion(
+          item.reactionId,
+          unknownSalt,
+          item.context || {},
+          "observed"
+        );
+        if (!q) continue;
+        // Deduplicate by canonical question key while preserving distinct stages/contexts
+        if (!next.some((e) => e.key === q.key)) {
+          next.push({
+            uid: `${q.key}::${tubeId}::${next.length}`,
+            key: q.key,
+            reactionId: item.reactionId,
+            tubeId,
+            saltId: unknownSalt.id,
+            context: item.context || {},
+          });
+        }
+      }
+      return next;
+    });
+  };
+
+  const observedEquationQuestions: EquationQuestionItem[] = useMemo(() => {
+    const out: EquationQuestionItem[] = [];
+    for (const ev of observedEvents) {
+      const q = buildSaltEquationQuestion(ev.reactionId, unknownSalt, ev.context, "observed");
+      if (q && !out.some((x) => x.key === q.key)) {
+        out.push(q);
+      }
+    }
+    return out;
+  }, [observedEvents, unknownSalt]);
+
+  const vivaEquationQuestions: EquationQuestionItem[] = useMemo(
+    () => getCompleteVivaQuestionsForSalt(unknownSalt),
+    [unknownSalt]
+  );
+
+  const canAccessVivaMode = deductionResult.status === "correct" || hasRevealedAnswer;
 
   const handleCheckDeduction = () => {
     const result = checkSaltAnswer(deductionInput, unknownSalt);
@@ -141,148 +203,154 @@ export default function SaltAnalysisWorkbench({
 
   // Add salt pinch to active tube
   const handleAddSalt = () => {
-    updateActiveTube((tube) => {
-      const next = { ...tube, hasSalt: true };
-      if (tube.solvent !== "none" || tube.lastReagent) {
-        next.reactionResult = calculateSaltReaction(
-          unknownSalt,
-          tube.lastReagent || (tube.solvent === "water" ? "distilled_water" : "dil_hcl"),
-          tube.reagentsAdded[tube.lastReagent || "distilled_water"] || 1,
-          tube.solvent === "water",
-          tube.isHeating,
-          {
-            solvent: tube.solvent,
-            isScratched: tube.isScratched,
-            allReagents: tube.reagentsAdded,
-          }
-        );
-      }
-      return next;
-    });
+    let nextResult = activeTube.reactionResult;
+    if (activeTube.solvent !== "none" || activeTube.lastReagent) {
+      nextResult = calculateSaltReaction(
+        unknownSalt,
+        activeTube.lastReagent || (activeTube.solvent === "water" ? "distilled_water" : "dil_hcl"),
+        activeTube.reagentsAdded[activeTube.lastReagent || "distilled_water"] || 1,
+        activeTube.solvent === "water",
+        activeTube.isHeating,
+        {
+          solvent: activeTube.solvent,
+          isScratched: activeTube.isScratched,
+          allReagents: activeTube.reagentsAdded,
+        }
+      );
+      recordTriggeredReactions(activeTube.id, nextResult.triggeredReactions);
+    }
+    updateActiveTube((tube) => ({
+      ...tube,
+      hasSalt: true,
+      reactionResult: nextResult,
+    }));
   };
 
   // Add solvent (Distilled Water or Dilute HCl)
   const handleAddSolvent = (chosenSolvent: "water" | "dil_hcl") => {
-    updateActiveTube((tube) => {
-      const reagentKey: SaltReagentId = chosenSolvent === "water" ? "distilled_water" : "dil_hcl";
-      const nextReagents = {
-        ...tube.reagentsAdded,
-        [reagentKey]: (tube.reagentsAdded[reagentKey] || 0) + 1,
-      };
+    const reagentKey: SaltReagentId = chosenSolvent === "water" ? "distilled_water" : "dil_hcl";
+    const nextReagents = {
+      ...activeTube.reagentsAdded,
+      [reagentKey]: (activeTube.reagentsAdded[reagentKey] || 0) + 1,
+    };
 
-      const willDissolve =
-        (chosenSolvent === "dil_hcl" && unknownSalt.id !== "PbCH3COO2") ||
-        (chosenSolvent === "water" && unknownSalt.solubilityInWater === "very_soluble");
+    const willDissolve =
+      (chosenSolvent === "dil_hcl" && unknownSalt.id !== "PbCH3COO2") ||
+      (chosenSolvent === "water" && unknownSalt.solubilityInWater === "very_soluble");
 
-      const result = tube.hasSalt
-        ? calculateSaltReaction(
-            unknownSalt,
-            reagentKey,
-            1,
-            chosenSolvent === "water",
-            tube.isHeating,
-            {
-              solvent: chosenSolvent,
-              isScratched: tube.isScratched,
-              allReagents: nextReagents,
-            }
-          )
-        : {
-            liquidColor: chosenSolvent === "water" ? "rgba(224, 242, 254, 0.2)" : "rgba(255, 255, 255, 0.08)",
-            liquidOpacity: 0.25,
-            hasEffervescence: false,
-            sensoryDescription: `${
-              chosenSolvent === "water" ? "Distilled water" : "Dilute HCl"
-            } added to empty tube. Add salt pinch to observe solubility and reaction.`,
-          };
+    const result: WetReactionResult = activeTube.hasSalt
+      ? calculateSaltReaction(
+          unknownSalt,
+          reagentKey,
+          1,
+          chosenSolvent === "water",
+          activeTube.isHeating,
+          {
+            solvent: chosenSolvent,
+            isScratched: activeTube.isScratched,
+            allReagents: nextReagents,
+          }
+        )
+      : {
+          liquidColor: chosenSolvent === "water" ? "rgba(224, 242, 254, 0.2)" : "rgba(255, 255, 255, 0.08)",
+          liquidOpacity: 0.25,
+          hasEffervescence: false,
+          sensoryDescription: `${
+            chosenSolvent === "water" ? "Distilled water" : "Dilute HCl"
+          } added to empty tube. Add salt pinch to observe solubility and reaction.`,
+        };
 
-      return {
-        ...tube,
-        solvent: chosenSolvent,
-        isDissolved: willDissolve,
-        reagentsAdded: nextReagents,
-        lastReagent: reagentKey,
-        reactionResult: result,
-      };
-    });
+    if (activeTube.hasSalt) {
+      recordTriggeredReactions(activeTube.id, result.triggeredReactions);
+    }
+
+    updateActiveTube((tube) => ({
+      ...tube,
+      solvent: chosenSolvent,
+      isDissolved: willDissolve,
+      reagentsAdded: nextReagents,
+      lastReagent: reagentKey,
+      reactionResult: result,
+    }));
   };
 
   // Add drop of selected reagent to active tube
   const handleAddReagentDrop = (reagentId: SaltReagentId) => {
-    updateActiveTube((tube) => {
-      const currentCount = tube.reagentsAdded[reagentId] || 0;
-      const nextCount = currentCount + 1;
-      const nextReagents = { ...tube.reagentsAdded, [reagentId]: nextCount };
+    const currentCount = activeTube.reagentsAdded[reagentId] || 0;
+    const nextCount = currentCount + 1;
+    const nextReagents = { ...activeTube.reagentsAdded, [reagentId]: nextCount };
 
-      const result = tube.hasSalt
-        ? calculateSaltReaction(
-            unknownSalt,
-            reagentId,
-            nextCount,
-            tube.solvent === "water",
-            tube.isHeating,
-            {
-              solvent: tube.solvent,
-              isScratched: tube.isScratched,
-              allReagents: nextReagents,
-            }
-          )
-        : {
-            liquidColor: "rgba(255, 255, 255, 0.1)",
-            liquidOpacity: 0.2,
-            hasEffervescence: false,
-            sensoryDescription:
-              "Reagent added to empty tube. (Add unknown salt pinch to observe chemical reaction).",
-          };
+    const result: WetReactionResult = activeTube.hasSalt
+      ? calculateSaltReaction(
+          unknownSalt,
+          reagentId,
+          nextCount,
+          activeTube.solvent === "water",
+          activeTube.isHeating,
+          {
+            solvent: activeTube.solvent,
+            isScratched: activeTube.isScratched,
+            allReagents: nextReagents,
+          }
+        )
+      : {
+          liquidColor: "rgba(255, 255, 255, 0.1)",
+          liquidOpacity: 0.2,
+          hasEffervescence: false,
+          sensoryDescription:
+            "Reagent added to empty tube. (Add unknown salt pinch to observe chemical reaction).",
+        };
 
-      return {
-        ...tube,
-        reagentsAdded: nextReagents,
-        lastReagent: reagentId,
-        reactionResult: result,
-      };
-    });
+    if (activeTube.hasSalt) {
+      recordTriggeredReactions(activeTube.id, result.triggeredReactions);
+    }
+
+    updateActiveTube((tube) => ({
+      ...tube,
+      reagentsAdded: nextReagents,
+      lastReagent: reagentId,
+      reactionResult: result,
+    }));
   };
 
   // Toggle heating over Bunsen flame
   const handleToggleHeating = () => {
-    updateActiveTube((tube) => {
-      const nextHeating = !tube.isHeating;
-      const nextWasHeated = tube.wasHeated || nextHeating;
-      let nextResult = tube.reactionResult;
+    const nextHeating = !activeTube.isHeating;
+    const nextWasHeated = activeTube.wasHeated || nextHeating;
+    let nextResult = activeTube.reactionResult;
 
-      if (tube.hasSalt) {
-        if (tube.solvent === "none" && Object.keys(tube.reagentsAdded).length === 0) {
-          // Dry heating test!
-          nextResult = {
-            liquidColor: "transparent",
-            liquidOpacity: 0,
-            hasEffervescence: !!unknownSalt.dryHeating.sublimation || !!unknownSalt.dryHeating.gasColor,
-            sensoryDescription: unknownSalt.dryHeating.sensoryDescription,
-          };
-        } else if (tube.lastReagent) {
-          nextResult = calculateSaltReaction(
-            unknownSalt,
-            tube.lastReagent,
-            tube.reagentsAdded[tube.lastReagent] || 1,
-            tube.solvent === "water",
-            nextHeating,
-            {
-              solvent: tube.solvent,
-              isScratched: tube.isScratched,
-              allReagents: tube.reagentsAdded,
-            }
-          );
-        }
+    if (activeTube.hasSalt) {
+      if (activeTube.solvent === "none" && Object.keys(activeTube.reagentsAdded).length === 0) {
+        // Dry heating test!
+        nextResult = {
+          liquidColor: "transparent",
+          liquidOpacity: 0,
+          hasEffervescence: !!unknownSalt.dryHeating.sublimation || !!unknownSalt.dryHeating.gasColor,
+          sensoryDescription: unknownSalt.dryHeating.sensoryDescription,
+        };
+      } else if (activeTube.lastReagent) {
+        nextResult = calculateSaltReaction(
+          unknownSalt,
+          activeTube.lastReagent,
+          activeTube.reagentsAdded[activeTube.lastReagent] || 1,
+          activeTube.solvent === "water",
+          nextHeating,
+          {
+            solvent: activeTube.solvent,
+            isScratched: activeTube.isScratched,
+            allReagents: activeTube.reagentsAdded,
+          }
+        );
+        recordTriggeredReactions(activeTube.id, nextResult.triggeredReactions);
       }
+    }
 
-      return {
-        ...tube,
-        isHeating: nextHeating,
-        wasHeated: nextWasHeated,
-        reactionResult: nextResult,
-      };
-    });
+    updateActiveTube((tube) => ({
+      ...tube,
+      isHeating: nextHeating,
+      wasHeated: nextWasHeated,
+      reactionResult: nextResult,
+    }));
   };
 
   // Cool tube under running tap water (crucial for PbCl2 recrystallization and PbI2 golden rain)
@@ -316,122 +384,124 @@ export default function SaltAnalysisWorkbench({
 
   // Scratch tube inner walls with glass rod (crucial for SrSO4 and Mg(NH4)PO4)
   const handleScratchWalls = () => {
-    updateActiveTube((tube) => {
-      const nextResult = tube.hasSalt && tube.lastReagent
+    const nextResult =
+      activeTube.hasSalt && activeTube.lastReagent
         ? calculateSaltReaction(
             unknownSalt,
-            tube.lastReagent,
-            tube.reagentsAdded[tube.lastReagent] || 1,
-            tube.solvent === "water",
-            tube.isHeating,
+            activeTube.lastReagent,
+            activeTube.reagentsAdded[activeTube.lastReagent] || 1,
+            activeTube.solvent === "water",
+            activeTube.isHeating,
             {
-              solvent: tube.solvent,
+              solvent: activeTube.solvent,
               isScratched: true,
-              allReagents: tube.reagentsAdded,
+              allReagents: activeTube.reagentsAdded,
             }
           )
-        : tube.reactionResult;
+        : activeTube.reactionResult;
 
-      return {
-        ...tube,
-        isScratched: true,
-        reactionResult: nextResult,
-      };
-    });
+    if (activeTube.hasSalt && nextResult?.triggeredReactions) {
+      recordTriggeredReactions(activeTube.id, nextResult.triggeredReactions);
+    }
+
+    updateActiveTube((tube) => ({
+      ...tube,
+      isScratched: true,
+      reactionResult: nextResult,
+    }));
   };
 
   // Pass evolved gas to lime water (supports initial milky + excess CO2 clear)
   const handlePassGasLimeWater = () => {
-    updateActiveTube((tube) => {
-      const currentStage = tube.limeWaterStage;
-      const nextStage: 0 | 1 | 2 = currentStage === 0 ? 1 : currentStage === 1 ? 2 : 1;
+    const currentStage = activeTube.limeWaterStage;
+    const nextStage: 0 | 1 | 2 = currentStage === 0 ? 1 : currentStage === 1 ? 2 : 1;
 
-      let description = "";
-      if (unknownSalt.anion === "CO3_2-") {
-        if (nextStage === 1) {
-          description =
-            "Gas passed through delivery tube into fresh lime water: Clear lime water turns visibly milky and cloudy-turbid due to formation of a white precipitate.";
-        } else {
-          description =
-            "Continuing to bubble gas through the delivery tube in excess: The milky turbidity completely dissolves, leaving a crystal-clear, transparent colourless solution.";
-        }
+    let description = "";
+    if (unknownSalt.anion === "CO3_2-") {
+      if (nextStage === 1) {
+        description =
+          "Gas passed through delivery tube into fresh lime water: Clear lime water turns visibly milky and cloudy-turbid due to formation of a white precipitate.";
+        recordTriggeredReactions(activeTube.id, [{ reactionId: "limewater_precipitation" }]);
       } else {
         description =
-          "Passing escaping gas into fresh lime water: Lime water remains completely clear with no turbidity or milkiness.";
+          "Continuing to bubble gas through the delivery tube in excess: The milky turbidity completely dissolves, leaving a crystal-clear, transparent colourless solution.";
+        recordTriggeredReactions(activeTube.id, [{ reactionId: "limewater_excess_co2" }]);
       }
+    } else {
+      description =
+        "Passing escaping gas into fresh lime water: Lime water remains completely clear with no turbidity or milkiness.";
+    }
 
-      return {
-        ...tube,
-        limeWaterStage: nextStage,
-        reactionResult: {
-          ...(tube.reactionResult || {
-            liquidColor: "rgba(255, 255, 255, 0.08)",
-            liquidOpacity: 0.2,
-            hasEffervescence: false,
-          }),
-          sensoryDescription: description,
-        },
-      };
-    });
+    updateActiveTube((tube) => ({
+      ...tube,
+      limeWaterStage: nextStage,
+      reactionResult: {
+        ...(tube.reactionResult || {
+          liquidColor: "rgba(255, 255, 255, 0.08)",
+          liquidOpacity: 0.2,
+          hasEffervescence: false,
+        }),
+        sensoryDescription: description,
+      },
+    }));
   };
 
   // Glass rod dipped in conc. HCl held near mouth (Group 0 test)
   const handleTestConcHclGlassRod = () => {
-    updateActiveTube((tube) => {
-      const isHeatingWithNaoh =
-        (tube.isHeating && tube.reagentsAdded["naoh"] > 0) ||
-        tube.lastReagent === "naoh";
+    const isHeatingWithNaoh =
+      (activeTube.isHeating && activeTube.reagentsAdded["naoh"] > 0) ||
+      activeTube.lastReagent === "naoh";
 
-      let description = "";
-      if (isHeatingWithNaoh && unknownSalt.cation === "NH4+") {
-        description =
-          "Dense, billowing white fumes form copiously around the glass rod dipped in conc. HCl at the mouth of the tube. Moist red litmus paper turns blue.";
-      } else {
-        description =
-          "Holding glass rod dipped in conc. HCl near the mouth: No dense white fumes produced.";
-      }
+    let description = "";
+    if (isHeatingWithNaoh && unknownSalt.cation === "NH4+") {
+      description =
+        "Dense, billowing white fumes form copiously around the glass rod dipped in conc. HCl at the mouth of the tube. Moist red litmus paper turns blue.";
+      recordTriggeredReactions(activeTube.id, [{ reactionId: "ammonium_hcl_fumes" }]);
+    } else {
+      description =
+        "Holding glass rod dipped in conc. HCl near the mouth: No dense white fumes produced.";
+    }
 
-      return {
-        ...tube,
-        glassRodFumes: isHeatingWithNaoh && unknownSalt.cation === "NH4+" ? "nh4cl_fumes" : undefined,
-        reactionResult: {
-          ...(tube.reactionResult || {
-            liquidColor: "rgba(255, 255, 255, 0.08)",
-            liquidOpacity: 0.2,
-            hasEffervescence: false,
-          }),
-          sensoryDescription: description,
-        },
-      };
-    });
+    updateActiveTube((tube) => ({
+      ...tube,
+      glassRodFumes: isHeatingWithNaoh && unknownSalt.cation === "NH4+" ? "nh4cl_fumes" : undefined,
+      reactionResult: {
+        ...(tube.reactionResult || {
+          liquidColor: "rgba(255, 255, 255, 0.08)",
+          liquidOpacity: 0.2,
+          hasEffervescence: false,
+        }),
+        sensoryDescription: description,
+      },
+    }));
   };
 
   // Glass rod dipped in NH4OH held near mouth (Cl- test with conc H2SO4)
   const handleTestNh4ohGlassRod = () => {
-    updateActiveTube((tube) => {
-      const hasConcH2so4 = tube.reagentsAdded["conc_h2so4"] > 0 || tube.lastReagent === "conc_h2so4";
+    const hasConcH2so4 =
+      activeTube.reagentsAdded["conc_h2so4"] > 0 || activeTube.lastReagent === "conc_h2so4";
 
-      let description = "";
-      if (hasConcH2so4 && unknownSalt.anion === "Cl-") {
-        description =
-          "Dense, thick white fumes form vigorously around the glass rod moistened with NH₄OH at the mouth of the tube.";
-      } else {
-        description =
-          "Holding glass rod dipped in NH₄OH near the mouth: No white fumes produced.";
-      }
+    let description = "";
+    if (hasConcH2so4 && unknownSalt.anion === "Cl-") {
+      description =
+        "Dense, thick white fumes form vigorously around the glass rod moistened with NH₄OH at the mouth of the tube.";
+      recordTriggeredReactions(activeTube.id, [{ reactionId: "chloride_nh4oh_fumes" }]);
+    } else {
+      description =
+        "Holding glass rod dipped in NH₄OH near the mouth: No white fumes produced.";
+    }
 
-      return {
-        ...tube,
-        reactionResult: {
-          ...(tube.reactionResult || {
-            liquidColor: "rgba(255, 255, 255, 0.08)",
-            liquidOpacity: 0.2,
-            hasEffervescence: false,
-          }),
-          sensoryDescription: description,
-        },
-      };
-    });
+    updateActiveTube((tube) => ({
+      ...tube,
+      reactionResult: {
+        ...(tube.reactionResult || {
+          liquidColor: "rgba(255, 255, 255, 0.08)",
+          liquidOpacity: 0.2,
+          hasEffervescence: false,
+        }),
+        sensoryDescription: description,
+      },
+    }));
   };
 
   // Discard / clean active tube
@@ -1011,6 +1081,14 @@ export default function SaltAnalysisWorkbench({
               )}
             </div>
           </div>
+
+          {/* Chemical Equation Verification & Viva Practice Card */}
+          <EquationCheckCard
+            observedQuestions={observedEquationQuestions}
+            vivaQuestions={vivaEquationQuestions}
+            canAccessVivaMode={canAccessVivaMode}
+            sessionSeed={sessionSeed}
+          />
         </div>
       </div>
 

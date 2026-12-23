@@ -1,4 +1,5 @@
 // Chemistry Lab Simulation Data & Reaction Engines
+import type { SaltReactionContext, SaltReactionId } from "./saltEquationBank";
 
 export type SectionId = "salt_analysis" | "redox_titration" | "organic_tests" | "biomolecule_tests";
 
@@ -627,6 +628,7 @@ export interface WetReactionResult {
   hasVapor?: boolean;
   sensoryDescription: string;
   dissolvesInExcess?: boolean;
+  triggeredReactions?: { reactionId: SaltReactionId; context?: SaltReactionContext }[];
 }
 
 export interface ReactionOptions {
@@ -685,6 +687,9 @@ export function calculateSaltReaction(
           bubbleRate: 8,
           sensoryDescription:
             "Brisk effervescence of a colourless, odourless gas. The solid dissolves completely, producing a crystal-clear, colourless solution.",
+          triggeredReactions: [
+            { reactionId: "carbonate_acid_evolution", context: { reagentUsed: "dil_hcl" } },
+          ],
         };
       }
       if (cation === "Pb2+") {
@@ -697,6 +702,7 @@ export function calculateSaltReaction(
           hasVapor: true,
           sensoryDescription:
             "White crystalline solid reacts with dilute HCl forming a dense white precipitate accompanied by a faint penetrating smell of vinegar and faint wisps of vapour.",
+          triggeredReactions: [{ reactionId: "lead_chloride_precipitation" }],
         };
       }
       return {
@@ -738,6 +744,20 @@ export function calculateSaltReaction(
         hasEffervescence: false,
         sensoryDescription:
           "Immediate formation of a heavy, chalky white precipitate upon adding dilute HCl.",
+        triggeredReactions: [{ reactionId: "lead_chloride_precipitation" }],
+      };
+    }
+
+    if (cation === "Zn2+" && (allReagents["h2s_water"] ?? 0) > 0) {
+      return {
+        liquidColor: "rgba(255, 255, 255, 0.08)",
+        liquidOpacity: 0.2,
+        hasEffervescence: true,
+        bubbleRate: 4,
+        hasVapor: true,
+        sensoryDescription:
+          "The greyish-white precipitate dissolves in dilute HCl with evolution of a gas having a rotten-egg smell.",
+        triggeredReactions: [{ reactionId: "zinc_sulphide_acid_dissolution" }],
       };
     }
 
@@ -759,6 +779,9 @@ export function calculateSaltReaction(
         bubbleRate: 9,
         sensoryDescription:
           "Rapid, vigorous effervescence of a colourless, odourless gas which turns lime water milky. Test tube feels slightly cool to touch.",
+        triggeredReactions: [
+          { reactionId: "carbonate_acid_evolution", context: { reagentUsed: "dil_h2so4" } },
+        ],
       };
     }
     if (anion === "CH3COO-") {
@@ -769,6 +792,9 @@ export function calculateSaltReaction(
         hasVapor: true,
         sensoryDescription:
           "A distinct, penetrating vinegar-like smell evolves in the cold without heating, accompanied by faint wisps of vapour.",
+        triggeredReactions: [
+          { reactionId: "acetate_dilute_acid", context: { reagentUsed: "dil_h2so4" } },
+        ],
       };
     }
     return {
@@ -792,6 +818,7 @@ export function calculateSaltReaction(
             hasVapor: true,
             sensoryDescription:
               "On gentle warming with ethanol and concentrated H₂SO₄, a pleasant, sweet fruity fragrance (reminiscent of fruit drops) is distinctly perceived.",
+            triggeredReactions: [{ reactionId: "acetate_esterification" }],
           };
         }
         return {
@@ -810,6 +837,9 @@ export function calculateSaltReaction(
         hasVapor: true,
         sensoryDescription:
           "A sharp, penetrating vinegar-like odour evolves with faint misty vapours, intensifying distinctly upon warming.",
+        triggeredReactions: [
+          { reactionId: "acetate_dilute_acid", context: { reagentUsed: "conc_h2so4" } },
+        ],
       };
     }
     if (anion === "Cl-") {
@@ -820,6 +850,7 @@ export function calculateSaltReaction(
         bubbleRate: 5,
         sensoryDescription:
           "Colourless gas with a pungent, suffocating odor evolves with effervescence. Dense white fumes form when a glass rod moistened with NH₄OH is held near the mouth of the tube.",
+        triggeredReactions: [{ reactionId: "chloride_acid_evolution" }],
       };
     }
     if (anion === "Br-") {
@@ -830,9 +861,27 @@ export function calculateSaltReaction(
         bubbleRate: 6,
         sensoryDescription:
           "Copious reddish-brown pungent gas with choking odor evolves with effervescence (evolves readily in the cold, and intensifies vigorously upon heating).",
+        triggeredReactions: [
+          { reactionId: "bromide_acid_evolution" },
+          { reactionId: "bromide_conc_h2so4_oxidation" },
+        ],
       };
     }
     if (anion === "NO3-") {
+      if ((allReagents["feso4_brownring"] ?? 0) > 0) {
+        return {
+          liquidColor: "#bbf7d0",
+          liquidOpacity: 0.3,
+          hasBrownRing: true,
+          hasEffervescence: false,
+          sensoryDescription:
+            "A sharp, distinct dark brown ring forms at the liquid-liquid junction between the two layers.",
+          triggeredReactions: [
+            { reactionId: "nitrate_brown_ring_reduction" },
+            { reactionId: "nitrate_brown_ring_complex" },
+          ],
+        };
+      }
       if ((allReagents["cu_turnings"] ?? 0) > 0 || hasHeated) {
         return {
           liquidColor: "#0284c7",
@@ -841,6 +890,10 @@ export function calculateSaltReaction(
           bubbleRate: 8,
           sensoryDescription:
             "Dense reddish-brown fumes evolve vigorously, while the liquid in the tube turns a vibrant bright bluish-green.",
+          triggeredReactions:
+            (allReagents["cu_turnings"] ?? 0) > 0
+              ? [{ reactionId: "nitrate_copper_turnings" }]
+              : undefined,
         };
       }
       return {
@@ -858,6 +911,9 @@ export function calculateSaltReaction(
         hasEffervescence: true,
         bubbleRate: 7,
         sensoryDescription: "Brisk effervescence of a colourless, odourless gas.",
+        triggeredReactions: [
+          { reactionId: "carbonate_acid_evolution", context: { reagentUsed: "conc_h2so4" } },
+        ],
       };
     }
     return {
@@ -881,6 +937,7 @@ export function calculateSaltReaction(
           bubbleRate: 5,
           sensoryDescription:
             "A colourless gas with a sharp, pungent choking ammoniacal smell evolves vigorously on heating. A glass rod dipped in conc. HCl held at the tube mouth produces dense white fumes. Moist red litmus paper held over the tube turns blue.",
+          triggeredReactions: [{ reactionId: "ammonium_naoh_evolution" }],
         };
       }
       return {
@@ -900,6 +957,10 @@ export function calculateSaltReaction(
         hasEffervescence: false,
         sensoryDescription:
           "The white gelatinous precipitate dissolves completely upon adding excess NaOH, yielding a crystal-clear, colourless solution.",
+        triggeredReactions:
+          (allReagents["nh4oh"] ?? 0) > 0
+            ? [{ reactionId: "aluminium_hydroxide_naoh_dissolution" }]
+            : undefined,
       };
     }
 
@@ -913,6 +974,7 @@ export function calculateSaltReaction(
           precipitateType: "flocculent",
           hasEffervescence: false,
           sensoryDescription: "A white precipitate forms upon initial addition of NaOH.",
+          triggeredReactions: [{ reactionId: "zinc_hydroxide_precipitation" }],
         };
       }
       return {
@@ -921,11 +983,22 @@ export function calculateSaltReaction(
         hasEffervescence: false,
         sensoryDescription:
           "The white precipitate dissolves completely in excess NaOH to form a clear, colourless solution.",
+        triggeredReactions: [{ reactionId: "zinc_hydroxide_naoh_dissolution" }],
       };
     }
 
-    // Pb²⁺ + NaOH: forms white ppt soluble in excess NaOH
+    // Pb²⁺ + NaOH: forms white ppt soluble in excess NaOH (or dissolves PbCrO4)
     if (cation === "Pb2+") {
+      if ((allReagents["k2cro4"] ?? 0) > 0) {
+        return {
+          liquidColor: "rgba(250, 204, 21, 0.4)",
+          liquidOpacity: 0.4,
+          hasEffervescence: false,
+          sensoryDescription:
+            "The yellow precipitate dissolves completely in excess sodium hydroxide solution to yield a clear yellow liquid.",
+          triggeredReactions: [{ reactionId: "lead_chromate_naoh_dissolution" }],
+        };
+      }
       if (dropCount <= 2) {
         return {
           liquidColor: "#ffffff",
@@ -934,6 +1007,7 @@ export function calculateSaltReaction(
           precipitateType: "heavy",
           hasEffervescence: false,
           sensoryDescription: "A chalky white precipitate forms upon initial addition of NaOH.",
+          triggeredReactions: [{ reactionId: "lead_naoh_precipitation" }],
         };
       }
       return {
@@ -942,6 +1016,7 @@ export function calculateSaltReaction(
         hasEffervescence: false,
         sensoryDescription:
           "The white precipitate dissolves completely upon adding excess NaOH to form a clear, colourless solution.",
+        triggeredReactions: [{ reactionId: "lead_naoh_excess_dissolution" }],
       };
     }
 
@@ -964,6 +1039,7 @@ export function calculateSaltReaction(
         hasEffervescence: false,
         sensoryDescription:
           "Immediate formation of a heavy, dense chocolate reddish-brown precipitate.",
+        triggeredReactions: [{ reactionId: "ammonium_nessler" }],
       };
     }
     return {
@@ -986,8 +1062,29 @@ export function calculateSaltReaction(
     };
   }
 
-  // 8. AMMONIUM HYDROXIDE (nh4oh) - Group III Reagent
+  // 8. AMMONIUM HYDROXIDE (nh4oh) - Group III Reagent & AgCl dissolution
   if (reagentId === "nh4oh") {
+    if ((allReagents["agno3"] ?? 0) > 0 && anion === "Cl-") {
+      return {
+        liquidColor: "rgba(255, 255, 255, 0.08)",
+        liquidOpacity: 0.2,
+        hasEffervescence: false,
+        sensoryDescription:
+          "The curdy white precipitate dissolves completely in excess NH₄OH to yield a crystal-clear, colourless solution.",
+        triggeredReactions: [{ reactionId: "chloride_silver_ammonia_dissolution" }],
+      };
+    }
+    if ((allReagents["agno3"] ?? 0) > 0 && anion === "Br-") {
+      return {
+        liquidColor: "#fef08a",
+        liquidOpacity: 0.3,
+        precipitateColor: "#fef08a",
+        precipitateType: "curdy",
+        hasEffervescence: false,
+        sensoryDescription:
+          "The pale yellow precipitate is only sparingly soluble in excess NH₄OH.",
+      };
+    }
     if (cation === "Pb2+") {
       return {
         liquidColor: "#ffffff",
@@ -1008,6 +1105,7 @@ export function calculateSaltReaction(
         hasEffervescence: false,
         sensoryDescription:
           "A voluminous, translucent white gelatinous precipitate forms.",
+        triggeredReactions: [{ reactionId: "aluminium_hydroxide_precipitation" }],
       };
     }
     return {
@@ -1030,6 +1128,12 @@ export function calculateSaltReaction(
         hasEffervescence: false,
         sensoryDescription:
           "Immediate formation of a dense, heavy black precipitate upon passing H₂S gas.",
+        triggeredReactions: [
+          {
+            reactionId: "lead_sulphide_precipitation",
+            context: { inPbCl2Context: (allReagents["dil_hcl"] ?? 0) > 0 },
+          },
+        ],
       };
     }
 
@@ -1044,6 +1148,7 @@ export function calculateSaltReaction(
           hasEffervescence: false,
           sensoryDescription:
             "A dull white / greyish-white precipitate forms.",
+          triggeredReactions: [{ reactionId: "zinc_sulphide_precipitation" }],
         };
       }
       return {
@@ -1076,6 +1181,7 @@ export function calculateSaltReaction(
         hasEffervescence: false,
         sensoryDescription:
           "A dense, heavy white precipitate forms.",
+        triggeredReactions: [{ reactionId: "group5_carbonate_precipitation" }],
       };
     }
     return {
@@ -1099,6 +1205,7 @@ export function calculateSaltReaction(
           hasEffervescence: false,
           sensoryDescription:
             "A fine white crystalline precipitate forms, adhering distinctly along the scratched inner walls of the test tube.",
+          triggeredReactions: [{ reactionId: "magnesium_ammonium_phosphate" }],
         };
       }
       return {
@@ -1128,6 +1235,7 @@ export function calculateSaltReaction(
           hasEffervescence: false,
           sensoryDescription:
             "The yellow precipitate dissolves completely in excess sodium hydroxide solution to yield a clear yellow liquid.",
+          triggeredReactions: [{ reactionId: "lead_chromate_naoh_dissolution" }],
         };
       }
       return {
@@ -1138,6 +1246,12 @@ export function calculateSaltReaction(
         hasEffervescence: false,
         sensoryDescription:
           "Immediate formation of a bright canary-yellow precipitate. The precipitate is insoluble in dilute acetic acid.",
+        triggeredReactions: [
+          {
+            reactionId: "lead_chromate_precipitation",
+            context: { inPbCl2Context: (allReagents["dil_hcl"] ?? 0) > 0 },
+          },
+        ],
       };
     }
     if (cation === "Ba2+") {
@@ -1149,6 +1263,12 @@ export function calculateSaltReaction(
         hasEffervescence: false,
         sensoryDescription:
           "Immediate formation of a bright canary-yellow precipitate.",
+        triggeredReactions: [
+          {
+            reactionId: "barium_chromate_precipitation",
+            context: { inAcetateMedium: (allReagents["dil_ch3cooh"] ?? 0) > 0 },
+          },
+        ],
       };
     }
     if (cation === "Sr2+" || cation === "Ca2+") {
@@ -1179,6 +1299,12 @@ export function calculateSaltReaction(
         hasEffervescence: false,
         sensoryDescription:
           "A white precipitate forms upon boiling and scratching the inner walls of the tube with a glass rod.",
+        triggeredReactions: [
+          {
+            reactionId: "strontium_sulphate_precipitation",
+            context: { inAcetateMedium: (allReagents["dil_ch3cooh"] ?? 0) > 0 },
+          },
+        ],
       };
     }
     if (cation === "Ca2+") {
@@ -1209,6 +1335,12 @@ export function calculateSaltReaction(
         hasEffervescence: false,
         sensoryDescription:
           "Immediate formation of a dense, heavy white precipitate.",
+        triggeredReactions: [
+          {
+            reactionId: "calcium_oxalate_precipitation",
+            context: { inAcetateMedium: (allReagents["dil_ch3cooh"] ?? 0) > 0 },
+          },
+        ],
       };
     }
     return {
@@ -1230,6 +1362,7 @@ export function calculateSaltReaction(
         hasEffervescence: false,
         sensoryDescription:
           "A distinct bluish-white (greyish-white) precipitate forms.",
+        triggeredReactions: [{ reactionId: "zinc_ferrocyanide_precipitation" }],
       };
     }
     return {
@@ -1272,6 +1405,7 @@ export function calculateSaltReaction(
         hasEffervescence: false,
         sensoryDescription:
           "A curdy white precipitate forms immediately, which dissolves completely in excess NH₄OH to yield a clear solution.",
+        triggeredReactions: [{ reactionId: "chloride_silver_precipitation" }],
       };
     }
     if (anion === "Br-") {
@@ -1283,6 +1417,7 @@ export function calculateSaltReaction(
         hasEffervescence: false,
         sensoryDescription:
           "A pale yellow precipitate forms, which is sparingly soluble in excess NH₄OH.",
+        triggeredReactions: [{ reactionId: "bromide_silver_precipitation" }],
       };
     }
     return {
@@ -1303,6 +1438,11 @@ export function calculateSaltReaction(
         bubbleRate: 6,
         sensoryDescription:
           "Reddish-orange vapours evolve upon heating. Passing the gas into NaOH turns the solution bright yellow. On acidifying with dilute acetic acid and adding lead acetate, a bright canary-yellow precipitate forms.",
+        triggeredReactions: [
+          { reactionId: "chromyl_chloride_evolution" },
+          { reactionId: "chromyl_chloride_naoh_absorption" },
+          { reactionId: "chromyl_chloride_lead_precipitate" },
+        ],
       };
     }
     return {
@@ -1323,6 +1463,7 @@ export function calculateSaltReaction(
         hasEffervescence: false,
         sensoryDescription:
           "On shaking vigorously with chlorine water and CCl₄, the lower organic layer separates into an intense, glowing orange-brown globule.",
+        triggeredReactions: [{ reactionId: "bromide_chlorine_water" }],
       };
     }
     return {
@@ -1343,6 +1484,10 @@ export function calculateSaltReaction(
         hasEffervescence: false,
         sensoryDescription:
           "A sharp, distinct dark brown ring forms at the liquid-liquid junction between the two layers.",
+        triggeredReactions: [
+          { reactionId: "nitrate_brown_ring_reduction" },
+          { reactionId: "nitrate_brown_ring_complex" },
+        ],
       };
     }
     return {
@@ -1364,6 +1509,7 @@ export function calculateSaltReaction(
         hasEffervescence: false,
         sensoryDescription:
           "A dense, heavy white precipitate forms immediately. The precipitate is completely insoluble in excess dilute HCl and on boiling.",
+        triggeredReactions: [{ reactionId: "sulphate_barium_precipitation" }],
       };
     }
     return {
@@ -1385,6 +1531,7 @@ export function calculateSaltReaction(
         hasEffervescence: false,
         sensoryDescription:
           "A dense white precipitate forms with lead acetate in dilute acetic acid, soluble in hot ammonium acetate.",
+        triggeredReactions: [{ reactionId: "sulphate_lead_precipitation" }],
       };
     }
     return {
@@ -1405,6 +1552,7 @@ export function calculateSaltReaction(
         bubbleRate: 8,
         sensoryDescription:
           "Dense reddish-brown fumes evolve vigorously on heating, and the liquid turns a bright bluish-green.",
+        triggeredReactions: [{ reactionId: "nitrate_copper_turnings" }],
       };
     }
     return {
@@ -1418,6 +1566,17 @@ export function calculateSaltReaction(
 
   // 24. DILUTE ACETIC ACID (dil_ch3cooh)
   if (reagentId === "dil_ch3cooh") {
+    if ((cation === "Ba2+" || cation === "Sr2+" || cation === "Ca2+") && (allReagents["amm_carbonate"] ?? 0) > 0) {
+      return {
+        liquidColor: "rgba(255, 255, 255, 0.08)",
+        liquidOpacity: 0.2,
+        hasEffervescence: true,
+        bubbleRate: 4,
+        sensoryDescription:
+          "The white carbonate precipitate dissolves completely in dilute acetic acid with mild effervescence, yielding a clear solution.",
+        triggeredReactions: [{ reactionId: "group5_carbonate_acetic_dissolution" }],
+      };
+    }
     return {
       liquidColor: "rgba(255, 255, 255, 0.08)",
       liquidOpacity: 0.2,
@@ -1458,6 +1617,12 @@ export function calculateSaltReaction(
         hasEffervescence: false,
         sensoryDescription:
           "Immediate formation of a brilliant canary-yellow precipitate.",
+        triggeredReactions: [
+          {
+            reactionId: "lead_iodide_precipitation",
+            context: { inPbCl2Context: (allReagents["dil_hcl"] ?? 0) > 0 },
+          },
+        ],
       };
     }
     return {
@@ -1481,6 +1646,7 @@ export function calculateSaltReaction(
           hasEffervescence: false,
           sensoryDescription:
             "On boiling the blood-red solution with water, a reddish-brown precipitate forms, leaving a nearly colourless supernatant.",
+          triggeredReactions: [{ reactionId: "acetate_fecl3_hydrolysis" }],
         };
       }
       return {
@@ -1489,6 +1655,7 @@ export function calculateSaltReaction(
         hasEffervescence: false,
         sensoryDescription:
           "An intense, deep blood-red coloration develops immediately upon adding neutral ferric chloride solution.",
+        triggeredReactions: [{ reactionId: "acetate_fecl3_complex" }],
       };
     }
     return {
@@ -1512,6 +1679,7 @@ export function calculateSaltReaction(
             hasVapor: true,
             sensoryDescription:
               "On gentle warming with ethanol and concentrated H₂SO₄, a pleasant, sweet fruity fragrance (reminiscent of fruit drops) is distinctly perceived.",
+            triggeredReactions: [{ reactionId: "acetate_esterification" }],
           };
         }
         return {
